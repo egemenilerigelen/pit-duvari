@@ -135,3 +135,13 @@
 - [X] T034 `README.md`, `LICENSE` ve geçici notların temizliği
 
 **Checkpoint**: Bütün testler ve `npm run build` geçer; üç ekran masaüstünde ve telefon boyutunda denenir.
+
+## Phase 10: 10 araçlı yarış
+
+- [X] T035 Yarışı 10 araca geçir: önce `tests/rules.test.ts` ve `tests/race.test.ts`, sonra `src/sim/` (FR-001, FR-006, FR-007, FR-020)
+- [X] T036 9 robotu ve öneriyi yaz: önce `tests/robot.test.ts`, `tests/explain.test.ts`, `tests/balance.test.ts`, sonra `src/strategy/` (FR-011–FR-015, FR-021, FR-029, SC-008)
+- [X] T037 Tekrarsız rakip adları: önce `tests/rivals.test.ts`, sonra `src/ui/rivals.ts` (FR-028)
+- [X] T038 Pist, canlı sıralama, son değişim ve sonuç ekranı: `src/ui/` (FR-015, FR-017, FR-021, FR-030, FR-031)
+- [X] T039 Demo yarışını, `quickstart.md`, `README.md` ve ekran görüntülerini güncelle
+
+**Checkpoint**: Bütün testler ve `npm run build` geçer; üç ekran masaüstünde ve telefon boyutunda denenir.

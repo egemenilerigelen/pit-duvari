@@ -1,4 +1,4 @@
-# Feature Specification: Pit Duvarı – Robota Karşı Yarış Stratejisi
+# Feature Specification: Pit Duvarı – 10 Araçlı Yarış Stratejisi
 
 **Feature Branch**: `001-pit-strategy-race`
 
@@ -17,6 +17,7 @@
 - Q: Robotun başlangıç lastiği önceden görünsün mü? → A: Hayır, yarış başlayınca görünür.
 - Q: Kolay robot ne kadar yenilebilir olsun? → A: Kolay olsun ama kullanıcı sürekli kazanmasın. Hesapla 5-10 saniye yavaş plan aralığı seçildi.
 - Q: Rakip ekranda nasıl adlandırılsın? → A: "Robot" yerine her yarışta başka bir gerçek yarışçının soyadı.
+- Q: Yarış kaç araçlı olsun? → A: 10; kullanıcı ve kendi planını hesaplayan 9 rakip. Aşağıdaki "robot" bu rakiplerin her biridir.
 - Q: Rakip kullanıcıyla aynı lastikle başlasın mı? → A: Hayır; aynı lastikte iki araç uzun süre başa baş gidiyor. Rakip her zaman farklı bir lastikle başlar.
 - Q: Proje herkese açık olunca rakip adları ne olsun? → A: Gerçek yarışçı soyadları yerine uydurma soyadlar.
 - Q: Telefonda oynanabilsin mi? → A: Evet, dikey ekranda.
@@ -39,8 +40,8 @@ değiştirilir ve sonucun toplam sürelerle uyuştuğu görülür.
 1. **Given** açılış ekranı, **When** kullanıcı zorluk ve lastik seçip yarışı başlatır, **Then** iki araç pistte hareket eder ve tur sayısı, lastik yüzdesi ve robotla fark görünür.
 2. **Given** süren bir yarış, **When** kullanıcı "Lastik değiştir" ile bir lastik seçer, **Then** değişim o turun sonunda uygulanır, süreye 20 saniye eklenir ve yeni lastik %100 olur.
 3. **Given** tek tür lastik kullanmış bir kullanıcı, **When** yarış sürüyorsa, **Then** ikinci bir tür kullanması gerektiği uyarısı görünür; ikinci türe geçince uyarı kalkar.
-4. **Given** kullanıcı bir başlangıç lastiği seçti, **When** yarış başlar, **Then** robot farklı bir lastik türüyle başlar.
-5. **Given** 20. tur bitti, **When** iki araç da lastik kuralına uyduysa, **Then** toplam süresi kısa olan kazanır, eşitlikte kullanıcı kazanır.
+4. **Given** kullanıcı bir başlangıç lastiği seçti, **When** yarış başlar, **Then** en güçlü robot farklı bir lastik türüyle başlar.
+5. **Given** 20. tur bitti, **When** iki araç da lastik kuralına uyduysa, **Then** araçlar toplam sürelerine göre sıralanır, kullanıcı eşitlikte öndedir.
 
 ---
 
@@ -74,7 +75,7 @@ ve 10 saniyelik değişim kaybı doğrulanır.
 **Acceptance Scenarios**:
 
 1. **Given** güvenlik aracı çıkan bir seed, **When** kullanıcı belirlenen tura girer, **Then** güvenlik aracı pistte görünür, ekran kenarları sarı yanar ve "Güvenlik aracı pistte! Lastik değiştirmek şu an daha ucuz" yazar.
-2. **Given** robot önde, **When** robot belirlenen tura kullanıcıdan önce girer, **Then** güvenlik aracı kullanıcıya da o anda görünür ve değişimin birazdan ucuzlayacağı yazar.
+2. **Given** robot önde, **When** herhangi bir robot belirlenen tura kullanıcıdan önce girer, **Then** güvenlik aracı kullanıcıya da o anda görünür ve değişimin birazdan ucuzlayacağı yazar.
 3. **Given** güvenlik aracı pistte, **When** bir araç bu 3 turdan birinin sonunda lastik değiştirir, **Then** kayıp 20 yerine 10 saniyedir.
 4. **Given** güvenlik aracı çıktı, **When** robotun kalan planı artık en iyi değilse, **Then** robot planını yeniden hesaplar.
 5. **Given** 3 tur doldu, **When** sonraki tur başlar, **Then** uyarı kalkar, hız ve değişim kaybı normale döner.
@@ -83,7 +84,7 @@ ve 10 saniyelik değişim kaybı doğrulanır.
 
 ### User Story 4 - Sonucun nedenini anlamak (Priority: P2)
 
-Yarış bitince kullanıcı kazananı, farkı ve sonucu değiştirecek kararı görür; isterse bütün planları
+Yarış bitince kullanıcı sıralamayı, kazananı, farkı ve sonucu değiştirecek kararı görür; isterse bütün planları
 karşılaştırır.
 
 **Why this priority**: Arkadaki hesabı görünür kılar ve tekrar oynamaya teşvik eder.
@@ -103,9 +104,9 @@ gerçekten daha iyi sonuç verdiği doğrulanır.
 - 20. turda lastik değiştirilemez, çünkü turun sonu yarışın sonudur. Düğme kapalıdır.
 - Aynı tür lastiğin yenisine geçilebilir, ama bu iki tür kuralını sağlamaz.
 - Lastik %0'a inerse araç durmaz, en yavaş haliyle devam eder.
-- İki araç da iki tür kuralına uymazsa süresi kısa olan kazanır.
+- İki tür kuralına uymayan araç, uyan bütün araçların arkasında sıralanır.
 - Kullanıcı hiçbir şey yapmazsa yarış yine biter ve kural ihlali nedeniyle kaybettiği açıklanır.
-- Kullanıcının başlangıç lastiğiyle hiçbir plan robotu geçemiyorsa sonuç kartı bunu açıkça söyler, sahte öneri göstermez.
+- Kullanıcının başlangıç lastiğiyle hiçbir plan birinciliği getirmiyorsa sonuç kartı daha iyi bir sıra getiren planı gösterir; o da yoksa sonuç kartı bunu açıkça söyler, sahte öneri göstermez.
 - Kullanıcı kazandıysa sonuç kartı kazandıran nedeni gösterir.
 - Tarayıcı sekmesi arka plana alınırsa yarış durur, geri gelince kaldığı yerden devam eder.
 
@@ -115,44 +116,45 @@ gerçekten daha iyi sonuç verdiği doğrulanır.
 
 **Yarış kuralları**
 
-- **FR-001**: Yarış 20 tur sürer; bir kullanıcı ve bir robot aracı MUST aynı anda başlar.
+- **FR-001**: Yarış 20 tur sürer; bir kullanıcı ve 9 robot aracı MUST aynı anda başlar.
 - **FR-002**: Sistem üç lastik sunar MUST: Soft (yeniyken en hızlı, en çabuk aşınan), Medium (ikisinin arası), Hard (yeniyken en yavaş, en geç aşınan).
 - **FR-003**: Lastik aşındıkça tur süresi MUST uzar; hiçbir lastikte aşınma süreyi kısaltamaz.
 - **FR-004**: Lastik değiştirme kararı MUST içinde bulunulan turun sonunda uygulanır ve toplam süreye 20 saniye ekler.
 - **FR-005**: Kullanıcı 1-19. turlarda karar verebilir, tur bitmeden kararını değiştirebilir veya iptal edebilir MUST.
-- **FR-006**: En az iki farklı lastik türü kullanmayan araç, kurala uyan araca karşı MUST kaybeder. İkisi de uymazsa süresi kısa olan kazanır.
-- **FR-007**: Toplam süresi kısa olan MUST kazanır, eşitlikte kullanıcı kazanır.
+- **FR-006**: En az iki farklı lastik türü kullanmayan araç, kurala uyan bütün araçların arkasında MUST sıralanır.
+- **FR-007**: Araçlar toplam sürelerine göre kısadan uzuna MUST sıralanır; eşitlikte kullanıcı öndedir. Birinci olan kazanır.
 - **FR-008**: Araçlar birbirini etkilemez MUST; çarpışma veya yol kapatma yoktur.
 
 **Güvenlik aracı**
 
 - **FR-009**: Güvenlik aracı her yarışta %70 ihtimalle, 5-15. turlardan birinin başında MUST çıkar. Çıkıp çıkmayacağı ve turu yalnızca seed'den belirlenir.
-- **FR-010**: Güvenlik aracı çıktığı tur dahil 3 tur kalır MUST. Bu turlarda iki araç aynı ölçüde yavaşlar ve lastik değiştirme kaybı 10 saniyedir. Turlar her araç için kendi tur numarasıyla sayılır.
+- **FR-010**: Güvenlik aracı çıktığı tur dahil 3 tur kalır MUST. Bu turlarda bütün araçlar aynı ölçüde yavaşlar ve lastik değiştirme kaybı 10 saniyedir. Turlar her araç için kendi tur numarasıyla sayılır.
 
 **Robot**
 
-- **FR-011**: Zor robot, bildiği koşullarda toplam süresi en kısa olan geçerli planı MUST uygular.
-- **FR-029**: Robot, kullanıcının başlangıç lastiğinden farklı bir türle MUST başlar. FR-011 ve FR-012'deki "en iyi", ilk planda bu koşula uyan planların en iyisidir.
-- **FR-012**: Kolay robot en iyi plandan 5-10 saniye, Orta robot 0-5 saniye yavaş geçerli bir planı, bildiği koşullara göre hesaplayıp seed'e göre MUST seçer. Yeniden hesapta bu aralıkta plan kalmadıysa aralığa en yakın planı seçer.
-- **FR-013**: Robot, güvenlik aracının çıktığı tura kendisi girince kalan planını MUST yeniden hesaplar.
-- **FR-014**: Robot, güvenlik aracının çıkacağını ve kullanıcının uygulanmamış kararlarını MUST NOT kullanır. Kullanıcı hakkında kullandığı tek bilgi, yarış başlarken takılı olan lastiktir ve yalnızca aynısını seçmemek içindir (FR-029).
-- **FR-015**: Robotun her lastik değişiminin hesaptan gelen kısa nedeni ekranda MUST görünür. Neden şu sırayla ilk doğru olandır: değişim güvenlik aracı sayesinde ucuz; robot henüz ikinci lastik türünü kullanmadı ve başka değişimi kalmadı; lastiğin kalan yüzdesi. Robotun kararı en iyisi değilse en iyisiymiş gibi anlatılmaz.
+- **FR-011**: Zor seviyede en güçlü robot, bildiği koşullarda toplam süresi en kısa olan geçerli planı MUST uygular.
+- **FR-029**: En güçlü robot, kullanıcının başlangıç lastiğinden farklı bir türle MUST başlar. FR-011 ve FR-012'deki "en iyi", ilk planda bu koşula uyan planların en iyisidir.
+- **FR-012**: En güçlü robot Kolay'da en iyi plandan 5-10, Orta'da 0-5 saniye yavaş geçerli bir planı; ondan sonraki her robot giderek yavaşlayan 5 saniyelik bir aralıktan bir planı (sayılar: research.md), bildiği koşullara göre hesaplayıp seed'e göre MUST seçer. Yeniden hesapta bu aralıkta plan kalmadıysa aralığa en yakın planı seçer.
+- **FR-013**: Her robot, güvenlik aracının çıktığı tura kendisi girince kalan planını MUST yeniden hesaplar.
+- **FR-014**: Robotlar, güvenlik aracının çıkacağını, kullanıcının uygulanmamış kararlarını ve birbirlerinin planlarını MUST NOT kullanır. Kullanıcı hakkında kullandığı tek bilgi, yarış başlarken takılı olan lastiktir ve yalnızca aynısını seçmemek içindir (FR-029).
+- **FR-015**: Her robotun her lastik değişiminin hesaptan gelen kısa nedeni ekranda MUST görünür. Neden şu sırayla ilk doğru olandır: değişim güvenlik aracı sayesinde ucuz; robot henüz ikinci lastik türünü kullanmadı ve başka değişimi kalmadı; lastiğin kalan yüzdesi. Robotun kararı en iyisi değilse en iyisiymiş gibi anlatılmaz.
 
 **Ekran**
 
 - **FR-016**: Açılış ekranı oyunu tek cümleyle anlatır, zorluk (Kolay, Orta, Zor; varsayılan Kolay) ve başlangıç lastiği seçtirir MUST. Her lastiğin kısa Türkçe açıklaması görünür.
-- **FR-017**: Yarış ekranı kuşbakışı pisti, zıt renkli iki aracı, tur sayısını, robotla farkı, iki aracın lastiğini ve tek büyük "Lastik değiştir" düğmesini MUST gösterir.
+- **FR-017**: Yarış ekranı kuşbakışı pisti, farklı renkte 10 aracı, tur sayısını, kullanıcının sırasını, en yakın rakiple (öndeki; kullanıcı birinciyse arkadaki) farkı, kullanıcının ve bu rakibin lastiğini ve tek büyük "Lastik değiştir" düğmesini MUST gösterir.
 - **FR-018**: Lastik durumu MUST hem yeşilden kırmızıya dönen renkle hem yüzdeyle gösterilir.
 - **FR-019**: İki tür kuralı sağlanana kadar kullanıcıya uyarı MUST görünür.
-- **FR-020**: Güvenlik aracı pistteyken araç pistte görünür, ekran kenarları sarı yanar ve durum yazıyla açıklanır MUST. Güvenlik aracı, araçlardan ilki o tura girdiği anda kullanıcıya görünür; kullanıcı robottan sonra öğrenemez. "Şu an daha ucuz" yazısı yalnızca değişim kullanıcı için gerçekten ucuzken görünür.
+- **FR-020**: Güvenlik aracı pistteyken araç pistte görünür, ekran kenarları sarı yanar ve durum yazıyla açıklanır MUST. Güvenlik aracı, araçlardan ilki o tura girdiği anda kullanıcıya görünür; kullanıcı hiçbir robottan sonra öğrenemez. "Şu an daha ucuz" yazısı yalnızca değişim kullanıcı için gerçekten ucuzken görünür.
 - **FR-026**: Kullanıcı yarışı duraklatıp devam ettirebilir MUST. Duraklatılmışken yarış süresi ilerlemez, lastik kararı verilebilir.
-- **FR-027**: Robotun başlangıç lastiği, kullanıcı kendi lastiğini seçip yarışı başlatana kadar MUST NOT gösterilir.
-- **FR-028**: Ekranda robotun yerine uydurma bir yarışçı soyadı MUST görünür; gerçek yarışçı adı kullanılmaz. Ad seed'den belirlenir, "Yeni yarış" her zaman bir öncekinden farklı bir ad getirir. Ad robotun kararlarını etkilemez.
-- **FR-030**: Açılış, yarış ve sonuç ekranları 360 piksel ve daha geniş dikey telefon ekranlarında MUST yatay kaydırma veya kesilme olmadan kullanılır; yarışta pistin tamamı, iki lastik kartı ve bütün düğmeler görünür.
+- **FR-031**: Yarış boyunca 10 aracın canlı sıralaması MUST görünür: sıra, ad ve takılı lastiğin türü; geniş ekranda liderle fark da. Kullanıcının satırı ayırt edilir. Birbirine çok yakın araçlar pistte aralıklı çizilebilir; sıralama ve farklar her zaman gerçek hesaptan gelir.
+- **FR-027**: Robotların başlangıç lastikleri, kullanıcı kendi lastiğini seçip yarışı başlatana kadar MUST NOT gösterilir.
+- **FR-028**: Her robot uydurma ve yarış içinde tekrarlanmayan bir yarışçı soyadıyla MUST görünür; gerçek yarışçı adı kullanılmaz. Ad seed'den belirlenir, "Yeni yarış" en güçlü rakibin adını her zaman değiştirir. Ad robotun kararlarını etkilemez.
+- **FR-030**: Açılış, yarış ve sonuç ekranları 360 piksel ve daha geniş dikey telefon ekranlarında MUST yatay kaydırma veya kesilme olmadan kullanılır; yarışta pistin tamamı, sıralama, iki lastik kartı ve bütün düğmeler görünür.
 
 **Sonuç**
 
-- **FR-021**: Sonuç kartı kazananı, süre farkını ve sonucun nedenini MUST gösterir. Önerilen karar, aynı koşullarda hesaplanıp doğrulanmış olmalıdır ve kullanıcının başlangıç lastiğini değiştirmez; başka bir başlangıç lastiği robotun planını da değiştirebilir.
+- **FR-021**: Sonuç kartı kullanıcının sırasını, 10 aracın sıralamasını, birinciyle (kullanıcı birinciyse ikinciyle) süre farkını ve sonucun nedenini MUST gösterir. Kazanılmadıysa birinci yapan, yoksa daha iyi bir sıra getiren karar önerilir. Önerilen karar, aynı koşullarda hesaplanıp doğrulanmış olmalıdır ve kullanıcının başlangıç lastiğini değiştirmez; başka bir başlangıç lastiği robotun planını da değiştirebilir.
 - **FR-022**: "Stratejileri karşılaştır" yalnızca yarış bitince açılır ve geçerli planları o yarışın koşullarındaki toplam süreye göre MUST sıralar. Kullanıcının planı, değişim sayısı ne olursa olsun listede yer alır; iki tür kuralına uymadıysa bu belirtilir.
 - **FR-023**: Kullanıcı sonuç ekranından yeni yarış başlatabilir MUST.
 
@@ -163,15 +165,15 @@ gerçekten daha iyi sonuç verdiği doğrulanır.
 
 ### Kapsam Dışı
 
-Yağmur, yakıt, ek araçlar, sollama, 3D, ses, gerçek takım ve pist adları.
+Yağmur, yakıt, yol kapatma ve sollama mücadelesi, 3D, ses, gerçek takım ve pist adları.
 
 ### Key Entities
 
-- **Yarış**: Seed, zorluk, geçerli tur, iki araç ve varsa güvenlik aracının çıktığı tur.
+- **Yarış**: Seed, zorluk, geçerli tur, 10 araç ve varsa güvenlik aracının çıktığı tur.
 - **Araç**: Sahibi (kullanıcı veya robot), toplam süresi, takılı lastiği, kullandığı lastik türleri.
 - **Lastik**: Türü, kaç tur kullanıldığı, kalan yüzdesi.
 - **Plan**: Başlangıç lastiği ile hangi turda hangi lastiğe geçileceğinin listesi. En az iki tür içeriyorsa geçerlidir.
-- **Sonuç**: Kazanan, süre farkı, neden, varsa daha iyi karar.
+- **Sonuç**: Sıralama, süre farkı, neden, varsa daha iyi karar.
 
 ## Success Criteria *(mandatory)*
 
@@ -179,12 +181,12 @@ Yağmur, yakıt, ek araçlar, sollama, 3D, ses, gerçek takım ve pist adları.
 
 - **SC-001**: F1 bilmeyen biri, sözlü açıklama almadan 30 saniye içinde ilk kararını verir.
 - **SC-002**: Bir yarış baştan sona 75-105 saniye sürer.
-- **SC-003**: Güvenlik aracı çıkmayan yarışların tamamında Zor robotun süresi, en iyi geçerli planın süresine eşittir.
+- **SC-003**: Güvenlik aracı çıkmayan yarışların tamamında Zor seviyedeki en güçlü robotun süresi, en iyi geçerli planın süresine eşittir.
 - **SC-004**: Aynı seed ve kararlarla 100 tekrarın 100'ü aynı sonucu verir.
 - **SC-005**: 1000 farklı seed'in %65-75'inde güvenlik aracı çıkar ve hepsinde 5-15. turlar arasındadır.
 - **SC-006**: Güvenlik aracı olmadan, üç başlangıç lastiğinin her biriyle kurulabilen en iyi plan, genel en iyi plandan en fazla 5 saniye yavaştır.
 - **SC-007**: Önerilen "şöyle yapsaydın" kararlarının tamamı, tekrar oynandığında söylenen sonucu verir.
-- **SC-008**: Tek değişim yapan örnek bir acemi oyuncu, yarışların Kolay'da %45-70'ini, Orta'da %20-45'ini kazanır; Zor'da kazanma oranı Orta'dan düşüktür.
+- **SC-008**: Tek değişim yapan örnek bir acemi oyuncu, yarışların Kolay'da %35-60'ını, Orta'da %12-35'ini kazanır; Zor'da kazanma oranı Orta'dan düşüktür. İlk 3'e Kolay'da yarışların en az %60'ında girer; ortalama sırası zorlukla kötüleşir.
 
 ## Assumptions
 

@@ -4,8 +4,8 @@
 
 ## Summary
 
-Kullanıcı, 20 turluk bir yarışta lastik değiştirme kararlarıyla bir robota karşı yarışır (1'e 1).
-Yarış kuralları tarayıcıdan bağımsız saf fonksiyonlardır. Robot, en fazla 2 değişimli bütün
+Kullanıcı, 20 turluk bir yarışta lastik değiştirme kararlarıyla hesap yapan 9 robota karşı yarışır.
+Yarış kuralları tarayıcıdan bağımsız saf fonksiyonlardır. Her robot, en fazla 2 değişimli bütün
 planları (4218 adet) aynı kurallarla hesaplayıp seçer. Arayüz yalnızca durumu çizer ve kararı iletir.
 
 ## Technical Context
@@ -26,7 +26,7 @@ planları (4218 adet) aynı kurallarla hesaplayıp seçer. Arayüz yalnızca dur
 
 **Constraints**: Çalışırken internet gerekmez; bütün süreler tam sayı milisaniye
 
-**Scale/Scope**: 3 ekran (açılış, yarış, sonuç), 2 araç, 20 tur; 1 saatlik oturum
+**Scale/Scope**: 3 ekran (açılış, yarış, sonuç), 10 araç, 20 tur; 1 saatlik oturum
 
 ## Constitution Check
 

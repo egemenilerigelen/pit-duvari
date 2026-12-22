@@ -28,7 +28,7 @@ olanlar, ilk kez oynayan için daha zor olduğundan elendi.
 ## 2. Oynatma hızı
 
 **Decision**: 1 saniye oynatma = 20 saniye yarış.
-**Rationale**: Yarış güvenlik aracı yokken yaklaşık 93 sn, varken yaklaşık 97 sn sürer (SC-002: 75-105).
+**Rationale**: Son araç bitirene kadar yarış 96-101 sn sürer; 900 yarışta ölçüldü (SC-002: 75-105).
 20 saniyelik değişim ekranda 1 saniyelik duruş olarak görünür.
 **Alternatives considered**: Tur başına sabit süre; araçlar arasındaki fark görünmez olurdu.
 
@@ -48,7 +48,7 @@ Tam eşit en iyi planlar arasında seed ile seçim yapılır; robot her yarışt
 
 ### Farklı başlangıç lastiği
 
-**Decision**: Robot ilk planını, kullanıcının başlangıç lastiğiyle başlamayan planlar arasından seçer (FR-029).
+**Decision**: En güçlü robot ilk planını, kullanıcının başlangıç lastiğiyle başlamayan planlar arasından seçer (FR-029).
 **Rationale**: Aynı lastikte iki araç ilk değişime kadar başa baş gider. Soft ve Medium başlangıçların en iyi
 planları berabere olduğundan Zor robot yine genel en iyi süreyi yapar (SC-003). Yarış başlarken takılı lastik
 herkese görünür; gelecekteki bir karar değildir (VII. ilke).
@@ -69,7 +69,28 @@ civarındayken değiştirir ve güvenlik aracına %50 tepki verir; dikkatli olan
 | **5-10 (Kolay)** | %54 | %61 |
 | 8-15 | %68 | %76 |
 
-Bunlar örnek oyuncu tahminidir; gerçek kişilerle denenmedi.
+Bunlar tek rakipli sürümün örnek oyuncu tahminleridir; gerçek kişilerle denenmedi.
+
+### 9 robotun güç dağılımı
+
+**Decision**: En güçlü robot yukarıdaki aralığı kullanır. Sonraki her robotun aralığı 2,5 saniye daha geriden
+başlar ve 5 saniye geniştir.
+**Rationale**: Birincilik için asıl rakip aynı kalır, diğerleri sıralamayı yayar. Aynı acemi oyuncuyla 600'er yarış:
+
+| Seviye | Birinci | İlk 3 | Ortalama sıra |
+|---|---|---|---|
+| Kolay | %51 | %73 | 2,5 |
+| Orta | %26 | %54 | 3,8 |
+| Zor | %9 | %53 | 4,0 |
+
+**Alternatives considered**: 9 eşit güçte robot; en şanslısı her yarışta öne çıkar, kazanmak zorlaşır ve
+sıralama tek bir grup halinde kalır.
+
+### Yakın araçların çizimi
+
+**Decision**: Araçlar birbirini etkilemediği için aynı lastiktekiler tam üst üste gelir. Arayüz onları sıraları
+değişmeden iki şeritte aralıklı çizer; hesap, sıralama ve farklar değişmez.
+**Alternatives considered**: Gridde gerçek zaman farkı vermek; toplam süreleri ve önerileri değiştirir.
 
 ## 5. Güvenlik aracının turu
 

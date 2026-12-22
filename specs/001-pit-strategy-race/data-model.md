@@ -32,7 +32,7 @@ Bütün süreler tam sayı milisaniyedir. Hiçbir veri kalıcı olarak saklanmaz
 
 | Alan | Kural |
 |---|---|
-| owner | `user` veya `robot` |
+| id | 0 kullanıcı, 1-9 robotlar; 1 en güçlü robot |
 | lap | 1-20 |
 | phase | `running` → (`pit` →) `running` … → `finished` |
 | phaseStart, phaseEnd | Yarış saatinde bu evrenin başı ve sonu |
@@ -52,14 +52,16 @@ silinir); yoksa sonraki tur. `pit` biter → sonraki tur. Lastik yaşı biten he
 | difficulty | `easy`, `medium` veya `hard` |
 | conditions | Seed'den türetilir; bitene kadar arayüze ve robota verilmez |
 | clock | Geçen yarış süresi; duraklatılmışken ilerlemez (FR-026) |
-| cars | user, robot |
-| robotNotes | Robot değişimlerinin turu ve nedeni (FR-015) |
+| user | Kullanıcının aracı |
+| rivals | 9 robot: aracı, karar fonksiyonu ve şimdiki planı |
+| notes | Robot değişimlerinin aracı, anı, turu ve nedeni (FR-015) |
 
 ## Result (Sonuç)
 
 | Alan | Kural |
 |---|---|
-| winner | FR-006, sonra FR-007 |
-| marginMs | Toplam sürelerin mutlak farkı |
+| order | Araç numaraları, birinciden sonuncuya: FR-006, sonra FR-007 |
+| position | Kullanıcının sırası, 1-10 |
+| marginMs | Birinciyle, kullanıcı birinciyse ikinciyle farkın mutlak değeri |
 | reason | `faster`, `tie` veya `ruleBroken` |
-| advice | Kazandıran doğrulanmış plan veya `null` (FR-021) |
+| advice | Birinci yapan, yoksa daha iyi sıra getiren doğrulanmış plan veya `null` (FR-021) |
