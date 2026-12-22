@@ -78,6 +78,7 @@ src/
 ├── strategy/
 │   ├── plans.ts         # planları üretme ve süre hesabı
 │   ├── robot.ts         # Kolay/Orta/Zor seçim, yeniden hesap, neden
+│   ├── drivers.ts       # sürücü adları ve sürüş tarzları
 │   └── explain.ts       # sonuç nedeni ve karşılaştırma
 └── ui/
     ├── main.ts          # ekran geçişleri ve oynatma döngüsü

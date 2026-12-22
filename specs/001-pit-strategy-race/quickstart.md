@@ -29,7 +29,7 @@ Beklenen: bütün testler geçer; `npm run dev` bir localhost adresi yazar.
 
 Kolay seviye, Medium başlangıç. Güvenlik aracı 9. turda çıkar.
 
-- 9. turda Soft tak: 13,0 saniyeyle kazanırsın.
-- Güvenlik aracını kaçırıp 15. turda Soft tak: 11,4 saniye geride 9. olursun, kart 11. turu önerir.
+- 9. turda Soft tak: 15,0 saniyeyle kazanırsın.
+- Güvenlik aracını kaçırıp 15. turda Soft tak: 9,4 saniye geride 7. olursun, kart 11. turu önerir.
 
 Ayrıntılar: [veri modeli](./data-model.md), [hesap sözleşmesi](./contracts/sim-api.md), [arayüz sözleşmesi](./contracts/ui.md)

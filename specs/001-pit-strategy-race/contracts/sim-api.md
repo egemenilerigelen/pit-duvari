@@ -6,7 +6,7 @@
 
 | Fonksiyon | Sözleşme |
 |---|---|
-| `lapTime(tyre, age, isSafetyCar)` | Tur süresi. Yaşla azalmaz (FR-003) |
+| `lapTime(tyre, age, isSafetyCar, style = 0)` | Tur süresi. Yaşla azalmaz (FR-003). `style`: -1 en koruyucu, 0 kullanıcı, 1 en atak (FR-032) |
 | `pitLoss(isSafetyCar)` | 20 000 veya 10 000 |
 | `isSafetyCarLap(lap, conditions)` | Çıkış turu ve sonraki 2 tur için doğru |
 | `tyrePercent(tyre, age)` | 0-100 |
@@ -27,12 +27,13 @@
 
 | Fonksiyon | Sözleşme |
 |---|---|
-| `planTime(plan, conditions)` | Toplam süre; canlı yarışla ms düzeyinde aynıdır |
+| `rivalDrivers(seed)` | Yarıştaki 9 sürücü: ad ve sürüş tarzı, en güçlüsünden başlayarak |
+| `planTime(plan, conditions, style = 0)` | Toplam süre; canlı yarışla ms düzeyinde aynıdır |
 | `allPlans()` | 4218 geçerli plan |
 | `createField(difficulty, seed)` | 9 robot; her birinin hata aralığı ve rastgelelik akışı ayrıdır |
 | `chooseRobotPlan(known, range, random)` | `known`: robotun tamamladığı kısım ve o ana dek görülen güvenlik aracı. İlk planda ayrıca kullanıcının başlangıç lastiği (`avoidStart`) verilir; başka kullanıcı verisi yoktur (FR-014, FR-029) |
 | `robotReason(...)` | FR-015'teki sırayla ilk doğru neden: `safetyCar`, `secondTyre` veya `wear` (yüzdesiyle) |
-| `explain(user, rivalMs, conditions)` | Birinci olunmadıysa öneri; sırası ve birinciyle farkı. Önce kullanıcının bir değişimini başka tura kaydırır; kazandıran yoksa aynı başlangıç lastiğiyle en iyi planı dener; o da sırayı iyileştirmiyorsa `null` |
+| `explain(user, rivalMs, conditions, gridMs)` | Birinci olunmadıysa öneri; sırası ve birinciyle farkı. Önce kullanıcının bir değişimini başka tura kaydırır; kazandıran yoksa aynı başlangıç lastiğiyle en iyi planı dener; o da sırayı iyileştirmiyorsa `null` |
 | `comparePlans(conditions, userPlan)` | Geçerli planları süreye göre kısadan uzuna sıralar; kullanıcının planını her durumda ekler |
 
 Robotların davranışı kullanıcının başlangıç lastiği dışında hiçbir şeyine bağlı değildir. `explain` bu lastiği

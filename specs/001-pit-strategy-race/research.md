@@ -79,18 +79,31 @@ başlar ve 5 saniye geniştir.
 
 | Seviye | Birinci | İlk 3 | Ortalama sıra |
 |---|---|---|---|
-| Kolay | %51 | %73 | 2,5 |
-| Orta | %26 | %54 | 3,8 |
-| Zor | %9 | %53 | 4,0 |
+| Kolay | %53 | %73 | 2,5 |
+| Orta | %25 | %57 | 3,7 |
+| Zor | %8 | %56 | 3,9 |
 
 **Alternatives considered**: 9 eşit güçte robot; en şanslısı her yarışta öne çıkar, kazanmak zorlaşır ve
 sıralama tek bir grup halinde kalır.
 
+### Sürüş tarzları ve grid
+
+**Decision**: Aşınma kaybı en atak sürücüde %40 fazla, en koruyucuda %40 azdır. Karşılığında atak, her tur 10 turluk
+ortalama kaybın %40'ının 0,55 katı kadar hız kazanır; koruyucu 1,02 katı kadar kaybeder. Koruyucular gridde
+önde, ataklar arkada, sıralar 0,25 saniye arayla kalkar.
+**Rationale**: Aynı lastikteki araçlar aynı hızda gittiği için sıra ilk değişime kadar donuyordu. Tarz tek başına
+yetmedi: ilk 4 turda aynı lastikteki araçlar arasında hiç geçiş olmadı. Bu gridle, sabit planlı 60 yarışlık denemede yarış başına
+ilk 4 turda 6,6, 8-10. turlarda 4,5 geçiş ölçüldü.
+Denge: atak en iyi süresine 2, koruyucu 1 değişimle ulaşır. Ortalama grid yeri dahil bütün sürücülerin en iyi
+planları kullanıcınınkinden güvenlik aracı yokken ve varken ortalamada 0,75 saniyeden az farklıdır (SC-009).
+**Alternatives considered**: Tur başına rastgele tempo; geçişlerin nedeni olmaz, oyuncu ondan bir şey öğrenemez.
+Yol kapatmalı sollama; rakip sürelerini kullanıcının konumuna bağlar, önerilerin doğruluğunu bozar.
+
 ### Yakın araçların çizimi
 
-**Decision**: Araçlar birbirini etkilemediği için aynı lastiktekiler tam üst üste gelir. Arayüz onları sıraları
+**Decision**: Araçlar birbirini etkilemediği için birbirine yakın olanlar üst üste gelir. Arayüz onları sıraları
 değişmeden iki şeritte aralıklı çizer; hesap, sıralama ve farklar değişmez.
-**Alternatives considered**: Gridde gerçek zaman farkı vermek; toplam süreleri ve önerileri değiştirir.
+**Alternatives considered**: Grid aralığını araç boyu kadar açmak; arkadan kalkanları saniyelerce geriye atar.
 
 ## 5. Güvenlik aracının turu
 

@@ -145,3 +145,9 @@
 - [X] T039 Demo yarışını, `quickstart.md`, `README.md` ve ekran görüntülerini güncelle
 
 **Checkpoint**: Bütün testler ve `npm run build` geçer; üç ekran masaüstünde ve telefon boyutunda denenir.
+
+## Phase 11: Sürüş tarzları
+
+- [X] T040 Tarzı tur süresine ekle: önce `tests/rules.test.ts`, sonra `src/sim/config.ts`, `src/sim/rules.ts`, `src/sim/race.ts` (FR-032)
+- [X] T041 Sürücüler ve robotların kendi tarzıyla planlaması: önce `tests/drivers.test.ts`, `tests/robot.test.ts`, `tests/balance.test.ts`, sonra `src/strategy/` (FR-032, SC-003, SC-009, SC-010)
+- [X] T042 Tarzı yakın rakibin kartında göster: `src/ui/panels.ts`, `src/ui/style.css` (FR-017)

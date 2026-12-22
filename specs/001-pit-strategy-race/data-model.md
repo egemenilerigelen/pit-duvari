@@ -33,13 +33,15 @@ Bütün süreler tam sayı milisaniyedir. Hiçbir veri kalıcı olarak saklanmaz
 | Alan | Kural |
 |---|---|
 | id | 0 kullanıcı, 1-9 robotlar; 1 en güçlü robot |
+| style | -1 ile 1 arası; kullanıcı 0 (FR-032) |
 | lap | 1-20 |
 | phase | `running` → (`pit` →) `running` … → `finished` |
 | phaseStart, phaseEnd | Yarış saatinde bu evrenin başı ve sonu |
 | tyre, tyreAge | Takılı lastik ve tamamladığı tur |
 | start, stops | Şimdiye kadar uygulanan plan |
 | pending | Tur sonunda uygulanacak lastik veya `null` |
-| totalMs | Bitirdiği evrelerin toplamı |
+| gridMs | Başlangıç çizgisine varana kadar geçen süre (FR-001) |
+| totalMs | gridMs ve bitirdiği evrelerin toplamı |
 
 **Geçişler**: Tur biter → lap 20 ise `finished`; pending varsa `pit` (lastik değişir, yaş 0, pending
 silinir); yoksa sonraki tur. `pit` biter → sonraki tur. Lastik yaşı biten her turda 1 artar.

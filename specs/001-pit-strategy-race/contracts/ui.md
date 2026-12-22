@@ -25,13 +25,14 @@ Rakip her yerde o yarışın uydurma yarışçı adıyla yazılır; örneklerde 
 | Lastikler | Kullanıcı ve en yakın rakip için ad, yüzde ve renkli çubuk |
 | "Lastik değiştir" | Üç lastiği açar; seçim sonrası "Tur sonunda: Hard" ve "Vazgeç" görünür; 20. turda kapalı |
 | "Duraklat" / "Devam et" | Yarışı durdurur ve sürdürür; durmuşken lastik seçilebilir |
+| Sürüş tarzı | Yakın rakibin kartında: "Atak: hızlı başlar, çabuk yavaşlar" / "Dengeli: ne hızlı başlar ne çabuk yavaşlar" / "Koruyucu: yavaş başlar, hızını uzun korur". 700 piksel ve altı yükseklikte yalnızca tarzın adı |
 | Kural uyarısı | "En az iki farklı lastik kullanmalısın, yoksa kaybedersin" |
 | Güvenlik aracı, kullanıcı o turlardayken | "Güvenlik aracı pistte! Lastik değiştirmek şu an daha ucuz" ve sarı kenar |
 | Güvenlik aracı, yalnızca robot o tura girmişken | "Güvenlik aracı pistte! Lastik değiştirmek birazdan ucuzlayacak" ve sarı kenar |
 | Güvenlik aracı açıklaması | İki durumda da: "Bir araç bozuldu, pist temizlenene kadar herkes yavaş gider." |
 | Güvenlik aracı, kullanıcı için bitmiş ama rakip hâlâ o turlardayken | "Güvenlik aracı pistten ayrılıyor" · "Lastik değiştirmek yeniden 20 saniye kaybettirir." |
 | Düğmedeki kayıp | Şimdi verilecek kararın gerçek kaybı |
-| Robot nedeni | "Lindqvist Medium taktı: " + "güvenlik aracı varken değişim 10 saniye ucuz" / "ikinci lastik türünü kullanması gerekiyordu, lastiğinde %25 kalmıştı" / "lastiğinde %25 kalmıştı" (sıra: FR-015) |
+| Robot nedeni (son değişim satırında) | "Lindqvist Medium taktı: " + "güvenlik aracı varken değişim 10 saniye ucuz" / "ikinci lastik türünü kullanması gerekiyordu, lastiğinde %25 kalmıştı" / "lastiğinde %25 kalmıştı" (sıra: FR-015) |
 
 **Fark**: Öndeki aracın, gerideki aracın şu anki konumundan geçtiği andan bu yana geçen yarış süresi.
 
