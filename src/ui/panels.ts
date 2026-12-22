@@ -1,12 +1,17 @@
 import { LAPS } from '../sim/config'
 import type { CarView, RaceResult, RaceView } from '../sim/race'
 import type { Difficulty, Plan, RobotNote, Tyre } from '../sim/types'
+import { rivalDrivers, styleKind, type StyleKind } from '../strategy/drivers'
 import type { Advice, ComparedPlan } from '../strategy/explain'
-import { rivalNames } from './rivals'
 import { CAR_COLOR, TYRE_COLOR } from './track'
 
 export const TYRE_NAME: Record<Tyre, string> = { S: 'Soft', M: 'Medium', H: 'Hard' }
 const TYRE_TEXT: Record<Tyre, string> = { S: 'hızlı, çabuk biter', M: 'dengeli', H: 'yavaş, uzun ömürlü' }
+const STYLE_TEXT: Record<StyleKind, [name: string, text: string]> = {
+  attack: ['Atak', 'hızlı başlar, çabuk yavaşlar'],
+  balanced: ['Dengeli', 'ne hızlı başlar ne çabuk yavaşlar'],
+  save: ['Koruyucu', 'yavaş başlar, hızını uzun korur'],
+}
 const LEVELS: [Difficulty, string][] = [['easy', 'Kolay'], ['medium', 'Orta'], ['hard', 'Zor']]
 const TYRES: Tyre[] = ['S', 'M', 'H']
 
@@ -101,7 +106,9 @@ const towerRow = (name: string, id: number) => `<li data-id="${id}" class="${id 
 
 export function showRace(setup: Setup, actions: RaceActions): void {
   document.body.dataset.screen = 'race'
-  names = ['Sen', ...rivalNames(setup.seed)]
+  const drivers = rivalDrivers(setup.seed)
+  names = ['Sen', ...drivers.map(d => d.name)]
+  styles = drivers.map(d => styleKind(d.style))
   shownNotes = 0
   noteUntil = 0
   app.innerHTML = `<div class="yellow-edge" hidden></div>
@@ -140,6 +147,8 @@ export function showRace(setup: Setup, actions: RaceActions): void {
 let open = false
 let current: RaceView | null = null
 let names: string[] = []
+/** Rakiplerin tarzı; ilk öğe 1 numaralı araç. */
+let styles: StyleKind[] = []
 /** Son değişim satırında gösterilen not sayısı ve en erken sonraki notun zamanı. */
 let shownNotes = 0
 let noteUntil = 0
@@ -237,8 +246,12 @@ export function updateRace(v: RaceView): void {
   updateCard('user', user)
   updateCard('rival', rival)
   setText($('.card.user .note'), user.phase === 'pit' ? 'Durdun, yeni lastiğin takılıyor' : user.phase === 'finished' ? 'Yarışı bitirdin' : '')
-  const note = v.notes.filter(n => n.car === rival.id).pop()
-  setText($('.card.rival .note'), note ? reasonText(note, names[rival.id]!) : 'Henüz lastik değiştirmedi')
+  const el = $('.card.rival .note')
+  const [name, text] = STYLE_TEXT[styles[rival.id - 1]!]
+  if (el.dataset.style !== name) {
+    el.dataset.style = name
+    el.innerHTML = `<b>${name}</b><span>: ${text}</span>`
+  }
   $('.rule').style.visibility = v.needsSecondTyre ? 'visible' : 'hidden'
   const flag = $('.flag')
   flag.hidden = v.safetyCar === 'none'
