@@ -4,7 +4,7 @@ import { advance, allCars, choose, createRace, result, view, type Race } from '.
 import { drawSafetyCar, stream } from '../src/sim/rng'
 
 const robotPlan: Plan = { start: 'S', stops: [{ lap: 9, tyre: 'M' }] }
-const fixed: RobotBrain = { plan: () => robotPlan, reason: () => ({ kind: 'wear', percent: 25 }) }
+const fixed: RobotBrain = { style: 0, plan: () => robotPlan, reason: () => ({ kind: 'wear', percent: 25 }) }
 const scOf = (seed: number) => drawSafetyCar(stream(seed, 'safetyCar'))
 const seedWhere = (f: (l: number | null) => boolean) => { let s = 1; while (!f(scOf(s))) s++; return s }
 const calm = seedWhere(l => l === null)
@@ -13,11 +13,19 @@ const toLap = (r: Race, lap: number) => { while (r.user.lap < lap || r.user.phas
 const finish = (r: Race) => { while (!result(r)) advance(r, 5000); return result(r)! }
 
 describe('yarış', () => {
-  it('10 araç birlikte başlar ve 20 tur atar (FR-001)', () => {
+  it('10 araç aynı anda kalkar, arka sıradaki çizgiye daha geç varır (FR-001)', () => {
     const r = race()
-    expect(allCars(r).map(c => [c.id, c.lap, c.phaseStart])).toEqual(Array.from({ length: 10 }, (_, i) => [i, 1, 0]))
+    expect(allCars(r).map(c => [c.id, c.lap, c.phaseStart])).toEqual(Array.from({ length: 10 }, (_, i) => [i, 1, i * 250]))
     finish(r)
     expect(allCars(r).map(c => c.log.length)).toEqual(Array(10).fill(20))
+  })
+  it('gridde koruyucular önde, ataklar arkada, kullanıcı aradadır (FR-001, FR-032)', () => {
+    const r = createRace({ seed: calm, difficulty: 'hard', startTyre: 'M', rivals: [1, -0.5, 0.3, -1].map(style => ({ ...fixed, style })) })
+    expect(view(r).order).toEqual([4, 2, 0, 3, 1])
+    expect(allCars(r).map(c => c.gridMs)).toEqual([500, 1000, 250, 750, 0])
+    expect(view(r).cars.every(c => c.percent === 100)).toBe(true)
+    finish(r)
+    for (const c of allCars(r)) expect(c.totalMs).toBe(c.log[19]!.end)
   })
   it('karar tur sonunda uygulanır, 20 sn ekler, lastik yenilenir (FR-004)', () => {
     const r = race()
@@ -141,10 +149,10 @@ describe('güvenlik aracı', () => {
     let leaving = 0
     while (!result(r)) {
       advance(r, 100)
-      const user = r.user, robot = r.rivals[0]!.car, inSc = (l: number) => l >= 6 && l <= 8
-      if (inSc(user.lap) || inSc(robot.lap)) expect(view(r).safetyCar).not.toBe('none')
+      const laps = allCars(r).map(c => c.lap)
+      if (laps.some(l => l >= 6 && l <= 8)) expect(view(r).safetyCar).not.toBe('none')
       if (view(r).safetyCar === 'leaving') leaving++
-      if (user.lap > 8 && robot.lap > 8) expect(view(r).safetyCar).toBe('none')
+      if (laps.every(l => l > 8)) expect(view(r).safetyCar).toBe('none')
     }
     expect(leaving).toBeGreaterThan(0)
   })

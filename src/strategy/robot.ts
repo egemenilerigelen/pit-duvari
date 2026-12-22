@@ -1,6 +1,7 @@
-import { FIELD_STEP_MS, FIELD_WIDTH_MS, RIVALS, ROBOT_ERROR_MS } from '../sim/config'
+import { FIELD_STEP_MS, FIELD_WIDTH_MS, ROBOT_ERROR_MS } from '../sim/config'
 import { stream } from '../sim/rng'
 import type { Difficulty, Plan, Random, ReasonInput, RobotBrain, RobotKnowledge, RobotReason } from '../sim/types'
+import { rivalDrivers } from './drivers'
 import { allPlans, allPlanTimes } from './plans'
 
 export type ErrorRange = readonly [min: number, max: number]
@@ -20,9 +21,9 @@ function isPossible(p: Plan, { done, lap, avoidStart }: RobotKnowledge): boolean
     p.stops.slice(done.stops.length).every(s => s.lap >= lap)
 }
 
-/** En iyi planı hesaplar, sonra hata aralığından birini seçer (FR-011, FR-012). */
-export function chooseRobotPlan(known: RobotKnowledge, [min, max]: ErrorRange, random: Random): Plan {
-  const allTimes = allPlanTimes({ safetyCarLap: known.safetyCarLap })
+/** Kendi tarzıyla en iyi planı hesaplar, sonra hata aralığından birini seçer (FR-011, FR-012). */
+export function chooseRobotPlan(known: RobotKnowledge, [min, max]: ErrorRange, random: Random, style = 0): Plan {
+  const allTimes = allPlanTimes({ safetyCarLap: known.safetyCarLap }, style)
   const plans: Plan[] = []
   const times: number[] = []
   allPlans().forEach((p, i) => { if (isPossible(p, known)) { plans.push(p); times.push(allTimes[i]!) } })
@@ -43,11 +44,11 @@ export function robotReason(i: ReasonInput): RobotReason {
   return { kind: 'wear', percent: i.percent }
 }
 
-export function createRobot(range: ErrorRange, random: Random): RobotBrain {
-  return { plan: known => chooseRobotPlan(known, range, random), reason: robotReason }
+export function createRobot(range: ErrorRange, random: Random, style = 0): RobotBrain {
+  return { style, plan: known => chooseRobotPlan(known, range, random, style), reason: robotReason }
 }
 
 /** Yarıştaki 9 robot, en güçlüsünden başlayarak; her birinin rastgeleliği ayrıdır (FR-024). */
 export function createField(difficulty: Difficulty, seed: number): RobotBrain[] {
-  return Array.from({ length: RIVALS }, (_, i) => createRobot(errorRange(difficulty, i), stream(seed, 'robot', i)))
+  return rivalDrivers(seed).map((d, i) => createRobot(errorRange(difficulty, i), stream(seed, 'robot', i), d.style))
 }

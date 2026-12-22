@@ -29,3 +29,13 @@ export const FIELD_WIDTH_MS = 5_000
 
 /** 1 saniye oynatma = 20 saniye yarış. */
 export const PLAYBACK_SPEED = 20
+
+/**
+ * Sürüş tarzı (FR-032). Aşınma tarzla `strength` oranında artar veya azalır; karşılığında her tur
+ * lastiğin ortalama aşınmasının `attack` veya `save` katı kadar hız kazanılır veya kaybedilir.
+ * Katsayılar, bütün tarzların en iyi planları denk olacak biçimde ölçülerek seçildi (SC-009).
+ */
+export const STYLE = { strength: 0.4, attack: 0.55, save: 1.02, stintLaps: 10 }
+
+/** Kalkışta art arda iki sıra arasındaki zaman farkı (FR-001). */
+export const GRID_STEP_MS = 250

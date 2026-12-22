@@ -5,10 +5,10 @@ import '@fontsource/saira-condensed/800.css'
 import './style.css'
 import { PLAYBACK_SPEED } from '../sim/config'
 import { advance, allCars, choose, createRace, result, view, type Race } from '../sim/race'
+import { nextSeed, rivalDrivers } from '../strategy/drivers'
 import { breakdown, comparePlans, explain } from '../strategy/explain'
 import { createField } from '../strategy/robot'
 import { setLights, setPaused, showRace, showResult, showStart, updateRace, type Setup } from './panels'
-import { nextSeed, rivalNames } from './rivals'
 import { TrackScene } from './track'
 
 const LIGHTS_MS = 2600
@@ -77,8 +77,8 @@ function finish(r: Race): void {
   // Birinciyle, kullanıcı birinciyse ikinciyle karşılaştırılır.
   const other = cars[res.order[res.position === 1 ? 1 : 0]!]!
   showResult({
-    result: res, plans: cars, names: ['Sen', ...rivalNames(r.seed)], otherId: other.id,
-    advice: res.position === 1 ? null : explain(r.user, res.times.slice(1), r.conditions),
+    result: res, plans: cars, names: ['Sen', ...rivalDrivers(r.seed).map(d => d.name)], otherId: other.id,
+    advice: res.position === 1 ? null : explain(r.user, res.times.slice(1), r.conditions, r.user.gridMs),
     parts: breakdown(r.user, other, r.conditions),
     safetyCarLap: r.conditions.safetyCarLap,
     compare: () => comparePlans(r.conditions, r.user),

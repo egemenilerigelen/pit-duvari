@@ -25,7 +25,7 @@ describe('öneri (FR-021, SC-007)', () => {
       const lost = play(seed, 'medium', mine)
       const before = result(lost)!
       if (before.position === 1) continue
-      const advice = explain(mine, before.times.slice(1), lost.conditions)
+      const advice = explain(mine, before.times.slice(1), lost.conditions, lost.user.gridMs)
       if (!advice) continue
       expect(advice.position).toBeLessThan(before.position)
       expect(advice.plan.start).toBe(start)

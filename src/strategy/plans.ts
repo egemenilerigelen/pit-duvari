@@ -19,14 +19,14 @@ export function allPlans(): readonly Plan[] {
 }
 
 /** Planın toplam yarış süresi; canlı yarışla aynı kuralları kullanır. */
-export function planTime(plan: Plan, conditions: Conditions): number {
+export function planTime(plan: Plan, conditions: Conditions, style = 0): number {
   let total = 0
   let tyre = plan.start
   let age = 0
   let next = 0
   for (let lap = 1; lap <= LAPS; lap++) {
     const safetyCar = isSafetyCarLap(lap, conditions)
-    total += lapTime(tyre, age, safetyCar)
+    total += lapTime(tyre, age, safetyCar, style)
     age++
     const stop = plan.stops[next]
     if (stop?.lap === lap) {
@@ -39,13 +39,13 @@ export function planTime(plan: Plan, conditions: Conditions): number {
   return total
 }
 
-const timeCache = new Map<number | null, readonly number[]>()
+const timeCache = new Map<string, readonly number[]>()
 
-/** `allPlans()` ile aynı sırada bütün planların süreleri; 9 robot aynı hesabı paylaşır. */
-export function allPlanTimes(conditions: Conditions): readonly number[] {
-  const key = conditions.safetyCarLap
+/** `allPlans()` ile aynı sırada bütün planların süreleri; aynı koşul ve tarz bir kez hesaplanır. */
+export function allPlanTimes(conditions: Conditions, style = 0): readonly number[] {
+  const key = `${conditions.safetyCarLap}/${style}`
   let times = timeCache.get(key)
-  if (!times) timeCache.set(key, (times = allPlans().map(p => planTime(p, conditions))))
+  if (!times) timeCache.set(key, (times = allPlans().map(p => planTime(p, conditions, style))))
   return times
 }
 

@@ -28,6 +28,25 @@ describe('lastikler', () => {
   })
 })
 
+describe('sürüş tarzı (FR-032)', () => {
+  const styles = [-1, -0.45, 0.1, 0.45, 1]
+  it('atak yeni lastikte hızlı, eskiyende yavaştır; koruyucu tersidir', () => {
+    for (const t of tyres) {
+      const old = 12
+      expect(lapTime(t, 0, false, 1)).toBeLessThan(lapTime(t, 0, false))
+      expect(lapTime(t, old, false, 1)).toBeGreaterThan(lapTime(t, old, false))
+      expect(lapTime(t, 0, false, -1)).toBeGreaterThan(lapTime(t, 0, false))
+      expect(lapTime(t, old, false, -1)).toBeLessThan(lapTime(t, old, false))
+    }
+  })
+  it('hiçbir tarzda aşınma süreyi kısaltmaz, süreler tam sayıdır (FR-003)', () => {
+    for (const t of tyres) for (const s of styles) for (let age = 0; age < 20; age++) {
+      expect(lapTime(t, age + 1, false, s)).toBeGreaterThanOrEqual(lapTime(t, age, false, s))
+      expect(Number.isInteger(lapTime(t, age, false, s))).toBe(true)
+    }
+  })
+})
+
 describe('güvenlik aracı', () => {
   it('çıktığı tur dahil 3 tur sürer (FR-010)', () => {
     const laps = Array.from({ length: 20 }, (_, i) => i + 1).filter(l => isSafetyCarLap(l, { safetyCarLap: 8 }))

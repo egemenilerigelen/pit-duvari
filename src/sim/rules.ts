@@ -1,11 +1,25 @@
-import { BASE_LAP_MS, PIT_LOSS_MS, PIT_LOSS_SAFETY_CAR_MS, SAFETY_CAR, TYRES } from './config'
+import { BASE_LAP_MS, PIT_LOSS_MS, PIT_LOSS_SAFETY_CAR_MS, SAFETY_CAR, STYLE, TYRES } from './config'
 import type { Conditions, Plan, Tyre } from './types'
 
-/** Yaş: lastiğin tur başlarken tamamlamış olduğu tur sayısı (FR-002, FR-003). */
-export function lapTime(tyre: Tyre, age: number, safetyCar: boolean): number {
+function wearLoss(tyre: Tyre, age: number): number {
   const t = TYRES[tyre]
   const wear = Math.min(age, t.life)
-  return BASE_LAP_MS + t.offset + t.linear * wear + t.quadratic * wear * wear + (safetyCar ? SAFETY_CAR.slowdownMs : 0)
+  return t.linear * wear + t.quadratic * wear * wear
+}
+
+const averageLoss = (tyre: Tyre): number =>
+  Array.from({ length: STYLE.stintLaps }, (_, age) => wearLoss(tyre, age)).reduce((a, b) => a + b) / STYLE.stintLaps
+const AVERAGE_LOSS: Record<Tyre, number> = { S: averageLoss('S'), M: averageLoss('M'), H: averageLoss('H') }
+
+/**
+ * Yaş: lastiğin tur başlarken tamamlamış olduğu tur sayısı (FR-002, FR-003).
+ * style: -1 en koruyucu, 0 kullanıcı, 1 en atak (FR-032).
+ */
+export function lapTime(tyre: Tyre, age: number, safetyCar: boolean, style = 0): number {
+  const loss = wearLoss(tyre, age)
+  const pace = (style > 0 ? STYLE.attack : STYLE.save) * AVERAGE_LOSS[tyre]
+  return BASE_LAP_MS + TYRES[tyre].offset + loss + Math.round(style * STYLE.strength * (loss - pace)) +
+    (safetyCar ? SAFETY_CAR.slowdownMs : 0)
 }
 
 export function pitLoss(safetyCar: boolean): number {

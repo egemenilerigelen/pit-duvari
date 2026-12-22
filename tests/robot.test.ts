@@ -3,7 +3,7 @@ import { advance, choose, createRace, result } from '../src/sim/race'
 import { drawSafetyCar, stream } from '../src/sim/rng'
 import { isValid } from '../src/sim/rules'
 import type { Difficulty, Plan } from '../src/sim/types'
-import { allPlans, planTime } from '../src/strategy/plans'
+import { allPlans, allPlanTimes, planTime } from '../src/strategy/plans'
 import { chooseRobotPlan, createField, errorRange, robotReason } from '../src/strategy/robot'
 
 const calm = { safetyCarLap: null }
@@ -33,7 +33,7 @@ describe('plan hesabı', () => {
         advance(r, 1000)
       }
       expect(r.user.stops).toEqual(plan.stops)
-      expect(r.user.totalMs).toBe(planTime(plan, r.conditions))
+      expect(r.user.totalMs - r.user.gridMs).toBe(planTime(plan, r.conditions))
     }
   })
 })
@@ -43,7 +43,9 @@ describe('robot', () => {
     for (const seed of seeds.filter(s => scOf(s) === null)) for (const tyre of ['S', 'M', 'H'] as const) {
       const r = make(seed, 'hard', tyre)
       while (!result(r)) advance(r, 60000)
-      expect(r.rivals[0]!.car.totalMs).toBe(best(calm))
+      const style = r.rivals[0]!.car.style
+      const own = allPlans().filter(p => p.start !== tyre).map(p => planTime(p, calm, style))
+      expect(r.rivals[0]!.car.totalMs - r.rivals[0]!.car.gridMs).toBe(Math.min(...own))
     }
   })
   it.each([['easy', 5000, 10000], ['medium', 0, 5000], ['hard', 0, 0]] as const)(
@@ -58,10 +60,10 @@ describe('robot', () => {
     })
   it('sonraki robotların aralığı giderek yavaşlar, planları aralığın içindedir (FR-012)', () => {
     for (const difficulty of ['easy', 'medium', 'hard'] as const) for (const seed of seeds.slice(0, 20)) {
-      make(seed, difficulty).rivals.slice(1).forEach(({ plan }, i) => {
+      make(seed, difficulty).rivals.slice(1).forEach(({ plan, car }, i) => {
         const [min, max] = errorRange(difficulty, i + 1)
         expect(min).toBeGreaterThan(errorRange(difficulty, i)[0])
-        const loss = planTime(plan, calm) - best(calm)
+        const loss = planTime(plan, calm, car.style) - Math.min(...allPlanTimes(calm, car.style))
         expect(loss).toBeGreaterThanOrEqual(min)
         expect(loss).toBeLessThanOrEqual(max)
       })
@@ -73,6 +75,13 @@ describe('robot', () => {
     expect(p.stops[0]).toEqual(done.stops[0])
     const options = allPlans().filter(x => x.start === 'S' && x.stops[0]!.lap === 6 && x.stops[0]!.tyre === 'M' && (!x.stops[1] || x.stops[1].lap >= 10))
     expect(planTime(p, { safetyCarLap: 10 })).toBe(Math.min(...options.map(x => planTime(x, { safetyCarLap: 10 }))))
+  })
+  it('robotun süresi kendi tarzıyla hesaplanan plan süresidir (FR-032)', () => {
+    for (const seed of seeds.slice(0, 20)) {
+      const r = make(seed, 'medium')
+      while (!result(r)) advance(r, 60000)
+      for (const { car } of r.rivals) expect(car.totalMs - car.gridMs).toBe(planTime(car, r.conditions, car.style))
+    }
   })
   it('aralıkta plan kalmadıysa en yakınını seçer (FR-012)', () => {
     const done: Plan = { start: 'S', stops: [{ lap: 6, tyre: 'M' }, { lap: 9, tyre: 'S' }] }

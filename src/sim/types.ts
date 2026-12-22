@@ -29,6 +29,8 @@ export interface ReasonInput {
 }
 
 export interface RobotBrain {
+  /** Sürüş tarzı, -1 ile 1 arası (FR-032). */
+  style: number
   plan(known: RobotKnowledge): Plan
   reason(input: ReasonInput): RobotReason
 }

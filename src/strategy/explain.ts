@@ -13,7 +13,9 @@ export type Advice = { plan: Plan; position: number; marginMs: number } & (
  * Robotlar yalnızca kullanıcının başlangıç lastiğine bakar (FR-029); öneri onu değiştirmediği
  * için robotların süreleri sabittir (FR-021).
  */
-export function explain(user: Plan, rivalMs: readonly number[], conditions: Conditions): Advice | null {
+export function explain(user: Plan, rivals: readonly number[], conditions: Conditions, gridMs = 0): Advice | null {
+  // Plan süreleri başlangıç çizgisinden sayılır; rakip süreleri de kullanıcının çizgiyi geçtiği ana göre alınır.
+  const rivalMs = rivals.map(ms => ms - gridMs)
   const fastest = rivalMs.reduce((a, b) => Math.min(a, b))
   const position = (ms: number) => 1 + rivalMs.filter(r => r < ms).length
   let shift: Advice | null = null
@@ -41,11 +43,13 @@ export function explain(user: Plan, rivalMs: readonly number[], conditions: Cond
     ? { kind: 'plan', plan: best, position: position(bestMs), marginMs: fastest - bestMs } : null
 }
 
-/** Süre farkının ne kadarı duruşlardan, ne kadarı pistteki hızdan. Artı: kullanıcı daha yavaş. */
-export function breakdown(user: Plan, rival: Plan, conditions: Conditions): { pitMs: number; driveMs: number } {
+export interface Finished extends Plan { totalMs: number }
+
+/** Süre farkının ne kadarı duruşlardan, ne kadarı grid sırası dahil pistten. Artı: kullanıcı daha yavaş. */
+export function breakdown(user: Finished, rival: Finished, conditions: Conditions): { pitMs: number; driveMs: number } {
   const pit = (p: Plan) => p.stops.reduce((sum, s) => sum + pitLoss(isSafetyCarLap(s.lap, conditions)), 0)
   const pitMs = pit(user) - pit(rival)
-  return { pitMs, driveMs: planTime(user, conditions) - planTime(rival, conditions) - pitMs }
+  return { pitMs, driveMs: user.totalMs - rival.totalMs - pitMs }
 }
 
 export interface ComparedPlan { plan: Plan; ms: number; isUser: boolean; valid: boolean }

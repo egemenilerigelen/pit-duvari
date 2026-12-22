@@ -1,4 +1,4 @@
-import { LAPS } from './config'
+import { GRID_STEP_MS, LAPS } from './config'
 import { drawSafetyCar, stream } from './rng'
 import { isSafetyCarLap, isValid, lapTime, pitLoss, rankCars, tyrePercent } from './rules'
 import type { Conditions, Difficulty, Plan, RobotBrain, RobotNote, Stop, Tyre } from './types'
@@ -6,6 +6,8 @@ import type { Conditions, Difficulty, Plan, RobotBrain, RobotNote, Stop, Tyre } 
 export interface CarState {
   /** 0 kullanıcı, 1-9 robotlar. */
   id: number
+  /** Sürüş tarzı; kullanıcı 0 (FR-032). */
+  style: number
   lap: number
   phase: 'running' | 'pit' | 'finished'
   phaseStart: number
@@ -13,8 +15,11 @@ export interface CarState {
   tyre: Tyre
   tyreAge: number
   start: Tyre
+  /** Başlangıç çizgisine kaç ms geç vardığı; grid sırasından gelir. */
+  gridMs: number
   stops: Stop[]
   pending: Tyre | null
+  /** Başlangıç çizgisindeki gecikme dahil geçen süre. */
   totalMs: number
   /** Tamamlanan ve süren turların başlangıç ve bitişi; fark hesabı için. */
   log: { start: number; end: number }[]
@@ -48,7 +53,7 @@ export interface CarView {
   id: number
   lap: number
   phase: CarState['phase']
-  /** Turun ne kadarı bitti, 0-1. Duruşta 1. */
+  /** Turun ne kadarı bitti, 0-1. Duruşta 1; başlangıç çizgisine varmadan önce eksi. */
   progress: number
   tyre: Tyre
   percent: number
@@ -91,19 +96,21 @@ export function createRace(o: { seed: number; difficulty: Difficulty; startTyre:
   const race: Race = {
     seed: o.seed, difficulty: o.difficulty, clock: 0, notes: [],
     conditions: { safetyCarLap: drawSafetyCar(stream(o.seed, 'safetyCar')) },
-    user: newCar(0, o.startTyre),
+    user: newCar(0, 0, o.startTyre),
     rivals: o.rivals.map((brain, i) => {
       const plan = brain.plan({ lap: 1, done: null, safetyCarLap: null, ...(i === 0 && { avoidStart: o.startTyre }) })
-      return { car: newCar(i + 1, plan.start), brain, plan }
+      return { car: newCar(i + 1, brain.style, plan.start), brain, plan }
     }),
   }
-  for (const car of allCars(race)) startLap(race, car, 0)
+  // En koruyucu önde, en atak arkada kalkar; tarzı tam orta olan kullanıcı ortalarda yer alır (FR-001).
+  const grid = [...allCars(race)].sort((a, b) => a.style - b.style || a.id - b.id)
+  grid.forEach((car, i) => { car.gridMs = car.totalMs = i * GRID_STEP_MS; startLap(race, car, car.gridMs) })
   return race
 }
 
-const newCar = (id: number, tyre: Tyre): CarState => ({
-  id, lap: 0, phase: 'running', phaseStart: 0, phaseEnd: 0, tyre, tyreAge: 0,
-  start: tyre, stops: [], pending: null, totalMs: 0, log: [],
+const newCar = (id: number, style: number, tyre: Tyre): CarState => ({
+  id, style, lap: 0, phase: 'running', phaseStart: 0, phaseEnd: 0, tyre, tyreAge: 0,
+  start: tyre, gridMs: 0, stops: [], pending: null, totalMs: 0, log: [],
 })
 
 /** Araç numarasına göre bütün araçlar. */
@@ -113,7 +120,7 @@ function startLap(race: Race, car: CarState, at: number): void {
   car.lap++
   car.phase = 'running'
   car.phaseStart = at
-  car.phaseEnd = at + lapTime(car.tyre, car.tyreAge, isSafetyCarLap(car.lap, race.conditions))
+  car.phaseEnd = at + lapTime(car.tyre, car.tyreAge, isSafetyCarLap(car.lap, race.conditions), car.style)
   car.log.push({ start: at, end: car.phaseEnd })
   const rival = race.rivals[car.id - 1]
   if (!rival) return
@@ -203,7 +210,7 @@ function carView(race: Race, car: CarState, leader: CarState): CarView {
   const progress = car.phase === 'running' ? distance(car, race.clock) - (car.lap - 1) : 1
   return {
     id: car.id, lap: car.lap, phase: car.phase, progress, tyre: car.tyre,
-    percent: tyrePercent(car.tyre, car.tyreAge + (car.phase === 'running' ? progress : 0)),
+    percent: tyrePercent(car.tyre, car.tyreAge + (car.phase === 'running' ? Math.max(0, progress) : 0)),
     start: car.start, stops: car.stops,
     enteringPit: car.phase === 'running' && car.pending !== null && progress > PIT_ENTRY,
     slowed: inSafetyCar(race, car),
