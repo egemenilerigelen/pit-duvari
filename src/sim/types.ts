@@ -1,6 +1,5 @@
 export type Tyre = 'S' | 'M' | 'H'
 export type Difficulty = 'easy' | 'medium' | 'hard'
-export type Owner = 'user' | 'robot'
 export type Random = () => number
 
 export interface Stop { lap: number; tyre: Tyre }
@@ -12,7 +11,7 @@ export interface RobotKnowledge {
   lap: number
   done: Plan | null
   safetyCarLap: number | null
-  /** Yalnızca ilk planda: kullanıcının başlangıç lastiği. Robot aynısıyla başlamaz (FR-029). */
+  /** Yalnızca en güçlü robotun ilk planında: kullanıcının başlangıç lastiği; aynısıyla başlamaz (FR-029). */
   avoidStart?: Tyre
 }
 
@@ -34,4 +33,5 @@ export interface RobotBrain {
   reason(input: ReasonInput): RobotReason
 }
 
-export interface RobotNote { lap: number; tyre: Tyre; reason: RobotReason }
+/** car: araç numarası (1-9), at: değişimin yarış saati. */
+export interface RobotNote { car: number; at: number; lap: number; tyre: Tyre; reason: RobotReason }

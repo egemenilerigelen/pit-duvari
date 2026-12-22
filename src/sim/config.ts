@@ -15,12 +15,17 @@ export const PIT_LOSS_SAFETY_CAR_MS = 10_000
 
 export const SAFETY_CAR = { chance: 0.7, firstLap: 5, lastLap: 15, duration: 3, slowdownMs: 30_000 }
 
-/** Robotun en iyi plana göre ne kadar yavaş plan seçeceği (ms). */
+export const RIVALS = 9
+
+/** En güçlü robotun en iyi plana göre ne kadar yavaş plan seçeceği (ms). */
 export const ROBOT_ERROR_MS: Record<Difficulty, [min: number, max: number]> = {
   easy: [5_000, 10_000],
   medium: [0, 5_000],
   hard: [0, 0],
 }
+/** Sonraki her robotun aralığı bu kadar daha yavaş başlar ve WIDTH kadar geniştir (ms). */
+export const FIELD_STEP_MS = 2_500
+export const FIELD_WIDTH_MS = 5_000
 
 /** 1 saniye oynatma = 20 saniye yarış. */
 export const PLAYBACK_SPEED = 20

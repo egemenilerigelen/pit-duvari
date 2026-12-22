@@ -39,6 +39,16 @@ export function planTime(plan: Plan, conditions: Conditions): number {
   return total
 }
 
+const timeCache = new Map<number | null, readonly number[]>()
+
+/** `allPlans()` ile aynı sırada bütün planların süreleri; 9 robot aynı hesabı paylaşır. */
+export function allPlanTimes(conditions: Conditions): readonly number[] {
+  const key = conditions.safetyCarLap
+  let times = timeCache.get(key)
+  if (!times) timeCache.set(key, (times = allPlans().map(p => planTime(p, conditions))))
+  return times
+}
+
 export function samePlan(a: Plan, b: Plan): boolean {
   return a.start === b.start && a.stops.length === b.stops.length &&
     a.stops.every((s, i) => s.lap === b.stops[i]!.lap && s.tyre === b.stops[i]!.tyre)

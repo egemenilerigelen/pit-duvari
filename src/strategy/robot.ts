@@ -1,25 +1,34 @@
-import { ROBOT_ERROR_MS } from '../sim/config'
+import { FIELD_STEP_MS, FIELD_WIDTH_MS, RIVALS, ROBOT_ERROR_MS } from '../sim/config'
+import { stream } from '../sim/rng'
 import type { Difficulty, Plan, Random, ReasonInput, RobotBrain, RobotKnowledge, RobotReason } from '../sim/types'
-import { allPlans, planTime } from './plans'
+import { allPlans, allPlanTimes } from './plans'
 
-/** Yapılmış değişimleri koruyan ve kalanları henüz gelmemiş turlarda olan planlar. */
-function possiblePlans({ done, lap, avoidStart }: RobotKnowledge): readonly Plan[] {
-  if (!done) return allPlans().filter(p => p.start !== avoidStart)
-  return allPlans().filter(p =>
-    p.start === done.start &&
-    done.stops.every((s, i) => p.stops[i]?.lap === s.lap && p.stops[i]?.tyre === s.tyre) &&
-    p.stops.slice(done.stops.length).every(s => s.lap >= lap))
+export type ErrorRange = readonly [min: number, max: number]
+
+/** Robotun en iyi plandan ne kadar yavaş plan seçeceği; index 0 en güçlü robot (FR-011, FR-012). */
+export function errorRange(difficulty: Difficulty, index: number): ErrorRange {
+  const [min, max] = ROBOT_ERROR_MS[difficulty]
+  const slower = min + index * FIELD_STEP_MS
+  return index === 0 ? [min, max] : [slower, slower + FIELD_WIDTH_MS]
 }
 
-/** En iyi planı hesaplar, sonra zorluğun hata aralığından birini seçer (FR-011, FR-012). */
-export function chooseRobotPlan(known: RobotKnowledge, difficulty: Difficulty, random: Random): Plan {
-  const plans = possiblePlans(known)
+/** Yapılmış değişimleri koruyan ve kalanları henüz gelmemiş turlarda olan plan mı? */
+function isPossible(p: Plan, { done, lap, avoidStart }: RobotKnowledge): boolean {
+  if (!done) return p.start !== avoidStart
+  return p.start === done.start &&
+    done.stops.every((s, i) => p.stops[i]?.lap === s.lap && p.stops[i]?.tyre === s.tyre) &&
+    p.stops.slice(done.stops.length).every(s => s.lap >= lap)
+}
+
+/** En iyi planı hesaplar, sonra hata aralığından birini seçer (FR-011, FR-012). */
+export function chooseRobotPlan(known: RobotKnowledge, [min, max]: ErrorRange, random: Random): Plan {
+  const allTimes = allPlanTimes({ safetyCarLap: known.safetyCarLap })
+  const plans: Plan[] = []
+  const times: number[] = []
+  allPlans().forEach((p, i) => { if (isPossible(p, known)) { plans.push(p); times.push(allTimes[i]!) } })
   // Kural sağlanamayacak kadar geç kalındıysa yapılmış plan sürer.
   if (plans.length === 0) return known.done!
-  const conditions = { safetyCarLap: known.safetyCarLap }
-  const times = plans.map(p => planTime(p, conditions))
   const best = times.reduce((a, b) => Math.min(a, b))
-  const [min, max] = ROBOT_ERROR_MS[difficulty]
   const outside = times.map(t => Math.max(min - (t - best), t - best - max, 0))
   const nearest = outside.reduce((a, b) => Math.min(a, b))
   const options = plans.filter((_, i) => outside[i] === nearest)
@@ -34,6 +43,11 @@ export function robotReason(i: ReasonInput): RobotReason {
   return { kind: 'wear', percent: i.percent }
 }
 
-export function createRobot(difficulty: Difficulty, random: Random): RobotBrain {
-  return { plan: known => chooseRobotPlan(known, difficulty, random), reason: robotReason }
+export function createRobot(range: ErrorRange, random: Random): RobotBrain {
+  return { plan: known => chooseRobotPlan(known, range, random), reason: robotReason }
+}
+
+/** Yarıştaki 9 robot, en güçlüsünden başlayarak; her birinin rastgeleliği ayrıdır (FR-024). */
+export function createField(difficulty: Difficulty, seed: number): RobotBrain[] {
+  return Array.from({ length: RIVALS }, (_, i) => createRobot(errorRange(difficulty, i), stream(seed, 'robot', i)))
 }

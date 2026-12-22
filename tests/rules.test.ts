@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Tyre } from '../src/sim/types'
-import { decideWinner, isSafetyCarLap, isValid, lapTime, pitLoss, tyrePercent } from '../src/sim/rules'
+import { isSafetyCarLap, isValid, lapTime, pitLoss, rankCars, tyrePercent } from '../src/sim/rules'
 
 const tyres: Tyre[] = ['S', 'M', 'H']
 
@@ -43,22 +43,21 @@ describe('güvenlik aracı', () => {
   })
 })
 
-describe('kazanan', () => {
+describe('sıralama', () => {
   it('iki farklı tür şarttır (FR-006)', () => {
     expect(isValid({ start: 'S', stops: [] })).toBe(false)
     expect(isValid({ start: 'S', stops: [{ lap: 5, tyre: 'S' }] })).toBe(false)
     expect(isValid({ start: 'S', stops: [{ lap: 5, tyre: 'M' }] })).toBe(true)
   })
-  it('kurala uymayan, daha hızlı olsa da kaybeder (FR-006)', () => {
-    expect(decideWinner({ ms: 1, valid: false }, { ms: 9, valid: true })).toBe('robot')
-    expect(decideWinner({ ms: 9, valid: true }, { ms: 1, valid: false })).toBe('user')
+  const car = (ms: number, valid = true) => ({ ms, valid })
+  it('kurala uymayan, daha hızlı olsa da herkesin arkasındadır (FR-006)', () => {
+    expect(rankCars([car(1, false), car(9), car(8)])).toEqual([2, 1, 0])
   })
-  it('ikisi de uymazsa süre belirler (FR-006)', () => {
-    expect(decideWinner({ ms: 2, valid: false }, { ms: 1, valid: false })).toBe('robot')
+  it('kurala uymayanlar kendi aralarında süreyle sıralanır (FR-006)', () => {
+    expect(rankCars([car(2, false), car(1, false), car(5)])).toEqual([2, 1, 0])
   })
-  it('kısa süre kazanır, eşitlikte kullanıcı kazanır (FR-007)', () => {
-    expect(decideWinner({ ms: 1, valid: true }, { ms: 2, valid: true })).toBe('user')
-    expect(decideWinner({ ms: 3, valid: true }, { ms: 2, valid: true })).toBe('robot')
-    expect(decideWinner({ ms: 2, valid: true }, { ms: 2, valid: true })).toBe('user')
+  it('kısa süre öndedir, eşitlikte kullanıcı öndedir (FR-007)', () => {
+    expect(rankCars([car(3), car(2), car(4)])).toEqual([1, 0, 2])
+    expect(rankCars([car(2), car(2), car(1)])).toEqual([2, 0, 1])
   })
 })

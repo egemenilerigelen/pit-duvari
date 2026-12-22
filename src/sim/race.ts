@@ -1,10 +1,11 @@
 import { LAPS } from './config'
 import { drawSafetyCar, stream } from './rng'
-import { decideWinner, isSafetyCarLap, isValid, lapTime, pitLoss, tyrePercent } from './rules'
-import type { Conditions, Difficulty, Owner, Plan, RobotBrain, RobotNote, Stop, Tyre } from './types'
+import { isSafetyCarLap, isValid, lapTime, pitLoss, rankCars, tyrePercent } from './rules'
+import type { Conditions, Difficulty, Plan, RobotBrain, RobotNote, Stop, Tyre } from './types'
 
 export interface CarState {
-  owner: Owner
+  /** 0 kullanıcı, 1-9 robotlar. */
+  id: number
   lap: number
   phase: 'running' | 'pit' | 'finished'
   phaseStart: number
@@ -19,26 +20,32 @@ export interface CarState {
   log: { start: number; end: number }[]
 }
 
+export interface Rival { car: CarState; brain: RobotBrain; plan: Plan }
+
 export interface Race {
   seed: number
   difficulty: Difficulty
   conditions: Conditions
   clock: number
-  cars: Record<Owner, CarState>
-  robotPlan: Plan
-  robotNotes: RobotNote[]
-  robot: RobotBrain
+  user: CarState
+  rivals: Rival[]
+  notes: RobotNote[]
 }
 
 export interface RaceResult {
-  winner: Owner
+  /** Araç numaraları, birinciden sonuncuya. */
+  order: number[]
+  /** Kullanıcının sırası, 1'den başlar. */
+  position: number
+  /** Birinciyle, kullanıcı birinciyse ikinciyle fark. */
   marginMs: number
   reason: 'faster' | 'tie' | 'ruleBroken'
-  userMs: number
-  robotMs: number
+  /** Araç numarasına göre toplam süreler. */
+  times: number[]
 }
 
 export interface CarView {
+  id: number
   lap: number
   phase: CarState['phase']
   /** Turun ne kadarı bitti, 0-1. Duruşta 1. */
@@ -49,42 +56,58 @@ export interface CarView {
   stops: Stop[]
   /** Bu turun sonunda pite girecek (yalnızca pit yoluna sapınca görünür). */
   enteringPit: boolean
+  /** Güvenlik aracının arkasında yavaş gidiyor. */
+  slowed: boolean
+  /** Liderin kaç ms gerisinde. */
+  behindMs: number
 }
 
 export interface RaceView {
   clock: number
-  user: CarView
-  robot: CarView
+  /** Araç numarasına göre; ilki kullanıcı. */
+  cars: CarView[]
+  /** Canlı sıralama, birinciden sonuncuya araç numaraları. */
+  order: number[]
+  /** Kullanıcının sırası, 1'den başlar. */
+  position: number
+  /** Öndeki rakip; kullanıcı birinciyse arkadaki. */
+  rivalId: number
+  /** O rakiple fark. Artı: kullanıcı önde. */
+  gapMs: number
   pending: Tyre | null
   canChoose: boolean
   needsSecondTyre: boolean
-  /** Artı: kullanıcı önde. */
-  gapMs: number
-  /** soon: yalnızca rakip o turda; active: şimdiki karar ucuz; leaving: kullanıcı için bitti, araç hâlâ pistte. */
+  /** soon: yalnızca bir rakip o turda; active: şimdiki karar ucuz; leaving: kullanıcı için bitti, araç hâlâ pistte. */
   safetyCar: 'none' | 'soon' | 'active' | 'leaving'
   /** Şimdi verilecek kararın kaybı. */
   pitLossMs: number
+  /** Robot değişimleri, oluş sırasıyla. */
   notes: RobotNote[]
 }
 
 const PIT_ENTRY = 0.92
 
-export function createRace(o: { seed: number; difficulty: Difficulty; startTyre: Tyre; robot: RobotBrain }): Race {
-  const conditions = { safetyCarLap: drawSafetyCar(stream(o.seed, 'safetyCar')) }
-  const robotPlan = o.robot.plan({ lap: 1, done: null, safetyCarLap: null, avoidStart: o.startTyre })
-  const car = (owner: Owner, tyre: Tyre): CarState => ({
-    owner, lap: 0, phase: 'running', phaseStart: 0, phaseEnd: 0, tyre, tyreAge: 0,
-    start: tyre, stops: [], pending: null, totalMs: 0, log: [],
-  })
+export function createRace(o: { seed: number; difficulty: Difficulty; startTyre: Tyre; rivals: RobotBrain[] }): Race {
   const race: Race = {
-    seed: o.seed, difficulty: o.difficulty, conditions, clock: 0,
-    cars: { user: car('user', o.startTyre), robot: car('robot', robotPlan.start) },
-    robotPlan, robotNotes: [], robot: o.robot,
+    seed: o.seed, difficulty: o.difficulty, clock: 0, notes: [],
+    conditions: { safetyCarLap: drawSafetyCar(stream(o.seed, 'safetyCar')) },
+    user: newCar(0, o.startTyre),
+    rivals: o.rivals.map((brain, i) => {
+      const plan = brain.plan({ lap: 1, done: null, safetyCarLap: null, ...(i === 0 && { avoidStart: o.startTyre }) })
+      return { car: newCar(i + 1, plan.start), brain, plan }
+    }),
   }
-  startLap(race, race.cars.user, 0)
-  startLap(race, race.cars.robot, 0)
+  for (const car of allCars(race)) startLap(race, car, 0)
   return race
 }
+
+const newCar = (id: number, tyre: Tyre): CarState => ({
+  id, lap: 0, phase: 'running', phaseStart: 0, phaseEnd: 0, tyre, tyreAge: 0,
+  start: tyre, stops: [], pending: null, totalMs: 0, log: [],
+})
+
+/** Araç numarasına göre bütün araçlar. */
+export const allCars = (race: Race): CarState[] => [race.user, ...race.rivals.map(r => r.car)]
 
 function startLap(race: Race, car: CarState, at: number): void {
   car.lap++
@@ -92,13 +115,14 @@ function startLap(race: Race, car: CarState, at: number): void {
   car.phaseStart = at
   car.phaseEnd = at + lapTime(car.tyre, car.tyreAge, isSafetyCarLap(car.lap, race.conditions))
   car.log.push({ start: at, end: car.phaseEnd })
-  if (car.owner !== 'robot') return
+  const rival = race.rivals[car.id - 1]
+  if (!rival) return
   if (car.lap === race.conditions.safetyCarLap) {
-    race.robotPlan = race.robot.plan({
+    rival.plan = rival.brain.plan({
       lap: car.lap, done: { start: car.start, stops: [...car.stops] }, safetyCarLap: car.lap,
     })
   }
-  car.pending = race.robotPlan.stops.find(s => s.lap === car.lap)?.tyre ?? null
+  car.pending = rival.plan.stops.find(s => s.lap === car.lap)?.tyre ?? null
 }
 
 function endPhase(race: Race, car: CarState): void {
@@ -115,15 +139,18 @@ function endPhase(race: Race, car: CarState): void {
   if (!car.pending) return startLap(race, car, at)
 
   const safetyCar = isSafetyCarLap(car.lap, race.conditions)
-  if (car.owner === 'robot') {
-    race.robotNotes.push({
+  const rival = race.rivals[car.id - 1]
+  if (rival) {
+    race.notes.push({
+      car: car.id,
+      at,
       lap: car.lap,
       tyre: car.pending,
-      reason: race.robot.reason({
+      reason: rival.brain.reason({
         safetyCar,
         usedTyres: [car.start, ...car.stops.map(s => s.tyre)],
         nextTyre: car.pending,
-        stopsLeftAfter: race.robotPlan.stops.filter(s => s.lap > car.lap).length,
+        stopsLeftAfter: rival.plan.stops.filter(s => s.lap > car.lap).length,
         percent: tyrePercent(car.tyre, car.tyreAge),
       }),
     })
@@ -140,7 +167,7 @@ function endPhase(race: Race, car: CarState): void {
 /** Yarış saatini ilerletir. Sonuç adım boyundan bağımsızdır. */
 export function advance(race: Race, ms: number): void {
   race.clock += ms
-  for (const car of [race.cars.user, race.cars.robot]) {
+  for (const car of allCars(race)) {
     while (car.phase !== 'finished' && car.phaseEnd <= race.clock) endPhase(race, car)
   }
 }
@@ -151,7 +178,7 @@ function canChoose(car: CarState): boolean {
 
 /** Kullanıcının tur sonunda uygulanacak kararı; null iptal eder (FR-005). */
 export function choose(race: Race, tyre: Tyre | null): void {
-  if (canChoose(race.cars.user)) race.cars.user.pending = tyre
+  if (canChoose(race.user)) race.user.pending = tyre
 }
 
 const distance = (car: CarState, clock: number): number =>
@@ -163,60 +190,73 @@ function timeAt(car: CarState, d: number): number {
   return lap.start + (d - Math.max(0, Math.ceil(d) - 1)) * (lap.end - lap.start)
 }
 
-function gap(race: Race): number {
-  const { user, robot } = race.cars
-  if (user.phase === 'finished' && robot.phase === 'finished') return robot.totalMs - user.totalMs
-  const u = distance(user, race.clock)
-  const r = distance(robot, race.clock)
-  if (u === r) return Math.round(timeAt(robot, r) - timeAt(user, u))
-  return u > r ? Math.round(race.clock - timeAt(user, r)) : -Math.round(race.clock - timeAt(robot, u))
+/** a, b'nin ne kadar önünde (ms); eksi: gerisinde. */
+function gap(a: CarState, b: CarState, clock: number): number {
+  if (a.phase === 'finished' && b.phase === 'finished') return b.totalMs - a.totalMs
+  const x = distance(a, clock)
+  const y = distance(b, clock)
+  if (x === y) return Math.round(timeAt(b, y) - timeAt(a, x))
+  return x > y ? Math.round(clock - timeAt(a, y)) : -Math.round(clock - timeAt(b, x))
 }
 
-function carView(race: Race, car: CarState): CarView {
+function carView(race: Race, car: CarState, leader: CarState): CarView {
   const progress = car.phase === 'running' ? distance(car, race.clock) - (car.lap - 1) : 1
   return {
-    lap: car.lap, phase: car.phase, progress, tyre: car.tyre,
+    id: car.id, lap: car.lap, phase: car.phase, progress, tyre: car.tyre,
     percent: tyrePercent(car.tyre, car.tyreAge + (car.phase === 'running' ? progress : 0)),
     start: car.start, stops: car.stops,
     enteringPit: car.phase === 'running' && car.pending !== null && progress > PIT_ENTRY,
+    slowed: inSafetyCar(race, car),
+    behindMs: car === leader ? 0 : gap(leader, car, race.clock),
   }
 }
 
 const inSafetyCar = (race: Race, car: CarState): boolean =>
   car.phase !== 'finished' && isSafetyCarLap(car.lap, race.conditions)
 
-/** Arayüzün görebileceği her şey. Gelecekteki olaylar ve robotun planı burada yoktur (FR-014). */
+/** Arayüzün görebileceği her şey. Gelecekteki olaylar ve robotların planları burada yoktur (FR-014). */
 export function view(race: Race): RaceView {
-  const { user, robot } = race.cars
+  const { user, clock } = race
+  const cars = allCars(race)
+  // Önce konum, sonra oraya önce varan, sonra küçük numara (FR-007).
+  const ranked = [...cars].sort((a, b) => distance(b, clock) - distance(a, clock) || -gap(a, b, clock) || a.id - b.id)
+  const at = ranked.indexOf(user)
+  const rival = ranked[at === 0 ? 1 : at - 1]!
   const start = race.conditions.safetyCarLap
   // Araçlardan biri o tura girmeden hiçbir şey belli edilmez.
-  const known = start !== null && (user.lap >= start || robot.lap >= start)
+  const known = start !== null && cars.some(c => c.lap >= start)
   const decisionLap = user.lap + (user.phase === 'pit' ? 1 : 0)
   const cheap = known && user.phase !== 'finished' && isSafetyCarLap(decisionLap, race.conditions)
-  const onTrack = inSafetyCar(race, user) || inSafetyCar(race, robot)
+  const onTrack = cars.some(c => inSafetyCar(race, c))
   return {
-    clock: race.clock,
-    user: carView(race, user),
-    robot: carView(race, robot),
+    clock,
+    cars: cars.map(c => carView(race, c, ranked[0]!)),
+    order: ranked.map(c => c.id),
+    position: at + 1,
+    rivalId: rival.id,
+    gapMs: gap(user, rival, clock),
     pending: user.pending,
     canChoose: canChoose(user),
     needsSecondTyre: !isValid(user),
-    gapMs: gap(race),
     safetyCar: cheap ? 'active' : !onTrack ? 'none' : decisionLap < start! ? 'soon' : 'leaving',
     pitLossMs: pitLoss(cheap),
-    notes: race.robotNotes,
+    // Araçlar sırayla ilerletildiği için kayıt sırası adım boyuna bağlıdır; burada düzeltilir.
+    notes: [...race.notes].sort((a, b) => a.at - b.at || a.car - b.car),
   }
 }
 
 export function result(race: Race): RaceResult | null {
-  const { user, robot } = race.cars
-  if (user.phase !== 'finished' || robot.phase !== 'finished') return null
-  const u = { ms: user.totalMs, valid: isValid(user) }
-  const r = { ms: robot.totalMs, valid: isValid(robot) }
+  const cars = allCars(race)
+  if (cars.some(c => c.phase !== 'finished')) return null
+  const entries = cars.map(c => ({ ms: c.totalMs, valid: isValid(c) }))
+  const order = rankCars(entries)
+  const position = order.indexOf(0) + 1
+  const other = entries[order[position === 1 ? 1 : 0]!]!
+  const me = entries[0]!
   return {
-    winner: decideWinner(u, r),
-    marginMs: Math.abs(u.ms - r.ms),
-    reason: u.valid !== r.valid ? 'ruleBroken' : u.ms === r.ms ? 'tie' : 'faster',
-    userMs: u.ms, robotMs: r.ms,
+    order, position,
+    marginMs: Math.abs(me.ms - other.ms),
+    reason: me.valid !== other.valid ? 'ruleBroken' : me.ms === other.ms ? 'tie' : 'faster',
+    times: entries.map(e => e.ms),
   }
 }

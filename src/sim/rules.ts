@@ -1,5 +1,5 @@
 import { BASE_LAP_MS, PIT_LOSS_MS, PIT_LOSS_SAFETY_CAR_MS, SAFETY_CAR, TYRES } from './config'
-import type { Conditions, Owner, Plan, Tyre } from './types'
+import type { Conditions, Plan, Tyre } from './types'
 
 /** Yaş: lastiğin tur başlarken tamamlamış olduğu tur sayısı (FR-002, FR-003). */
 export function lapTime(tyre: Tyre, age: number, safetyCar: boolean): number {
@@ -25,8 +25,8 @@ export function isValid(plan: Plan): boolean {
   return plan.stops.some(s => s.tyre !== plan.start)
 }
 
-/** Önce kural uyumu, sonra süre; eşitlikte kullanıcı (FR-006, FR-007). */
-export function decideWinner(user: { ms: number; valid: boolean }, robot: { ms: number; valid: boolean }): Owner {
-  if (user.valid !== robot.valid) return user.valid ? 'user' : 'robot'
-  return user.ms <= robot.ms ? 'user' : 'robot'
+/** Araç numaraları birinciden sonuncuya: önce kural uyumu, sonra süre, eşitlikte küçük numara (FR-006, FR-007). */
+export function rankCars(cars: readonly { ms: number; valid: boolean }[]): number[] {
+  return cars.map((_, id) => id).sort((a, b) =>
+    Number(cars[b]!.valid) - Number(cars[a]!.valid) || cars[a]!.ms - cars[b]!.ms || a - b)
 }

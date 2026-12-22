@@ -14,8 +14,8 @@ function mulberry32(seed: number): Random {
 const SALT = { safetyCar: 0x5afe, robot: 0x0b07, rival: 0x71fa }
 
 /** Aynı seed'den birbirini etkilemeyen ayrı rastgelelik akışları (FR-024). */
-export function stream(seed: number, name: keyof typeof SALT): Random {
-  const r = mulberry32(Math.imul(seed, 0x9e3779b1) ^ SALT[name])
+export function stream(seed: number, name: keyof typeof SALT, index = 0): Random {
+  const r = mulberry32(Math.imul(seed, 0x9e3779b1) ^ SALT[name] ^ Math.imul(index, 0x85ebca6b))
   r()
   return r
 }
