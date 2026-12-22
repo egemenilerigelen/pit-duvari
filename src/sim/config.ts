@@ -1,0 +1,26 @@
+import type { Difficulty, Tyre } from './types'
+
+/** Bütün sayılar burada. Gerekçeleri: specs/001-pit-strategy-race/research.md */
+export const LAPS = 20
+export const BASE_LAP_MS = 90_000
+
+export const TYRES: Record<Tyre, { offset: number; linear: number; quadratic: number; life: number }> = {
+  S: { offset: 0, linear: 100, quadratic: 60, life: 12 },
+  M: { offset: 600, linear: 60, quadratic: 40, life: 18 },
+  H: { offset: 1800, linear: 30, quadratic: 15, life: 28 },
+}
+
+export const PIT_LOSS_MS = 20_000
+export const PIT_LOSS_SAFETY_CAR_MS = 10_000
+
+export const SAFETY_CAR = { chance: 0.7, firstLap: 5, lastLap: 15, duration: 3, slowdownMs: 30_000 }
+
+/** Robotun en iyi plana göre ne kadar yavaş plan seçeceği (ms). */
+export const ROBOT_ERROR_MS: Record<Difficulty, [min: number, max: number]> = {
+  easy: [5_000, 10_000],
+  medium: [0, 5_000],
+  hard: [0, 0],
+}
+
+/** 1 saniye oynatma = 20 saniye yarış. */
+export const PLAYBACK_SPEED = 20
