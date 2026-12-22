@@ -2,8 +2,8 @@ import { LAPS } from '../sim/config'
 import type { CarView, RaceResult, RaceView } from '../sim/race'
 import type { Difficulty, Plan, RobotNote, Tyre } from '../sim/types'
 import type { Advice, ComparedPlan } from '../strategy/explain'
-import { rivalName } from './rivals'
-import { TYRE_COLOR } from './track'
+import { rivalNames } from './rivals'
+import { CAR_COLOR, TYRE_COLOR } from './track'
 
 export const TYRE_NAME: Record<Tyre, string> = { S: 'Soft', M: 'Medium', H: 'Hard' }
 const TYRE_TEXT: Record<Tyre, string> = { S: 'hızlı, çabuk biter', M: 'dengeli', H: 'yavaş, uzun ömürlü' }
@@ -65,12 +65,12 @@ export function showStart(setup: Setup, onStart: (s: Setup) => void): void {
   document.body.dataset.screen = 'start'
   app.innerHTML = `<form class="start">
     <h1>Pit Duvarı</h1>
-    <p class="lead">Lastiğin aşındıkça yavaşlarsın, değiştirmek 20 saniye kaybettirir: doğru anı seç, rakibini geç!</p>
+    <p class="lead">Lastiğin aşındıkça yavaşlarsın, değiştirmek 20 saniye kaybettirir: doğru anı seç, 9 rakibini geç!</p>
     <fieldset><legend>Başlangıç lastiğin</legend><div class="tyre-choice">
       ${TYRES.map(t => `<label><input type="radio" name="tyre" value="${t}" ${t === setup.tyre ? 'checked' : ''}>
         <span>${tyreSvg(t)}<b>${TYRE_NAME[t]}</b><small>${TYRE_TEXT[t]}</small></span></label>`).join('')}
     </div></fieldset>
-    <fieldset><legend>Rakibin seviyesi</legend><div class="levels">
+    <fieldset><legend>Rakiplerin seviyesi</legend><div class="levels">
       ${LEVELS.map(([v, n]) => `<label><input type="radio" name="level" value="${v}" ${v === setup.difficulty ? 'checked' : ''}><span>${n}</span></label>`).join('')}
     </div></fieldset>
     <button class="go">Yarışı başlat</button>
@@ -88,26 +88,35 @@ export function showStart(setup: Setup, onStart: (s: Setup) => void): void {
 
 export interface RaceActions { choose(t: Tyre | null): void; togglePause(): void }
 
-const card = (id: 'user' | 'robot', name: string) => `<section class="card ${id}" aria-label="${name}">
+const card = (id: 'user' | 'rival') => `<section class="card ${id}" aria-label="${id === 'user' ? 'Sen' : 'En yakın rakip'}">
   <div class="tyre-icon"></div>
-  <div class="tyre-info"><h2>${name}</h2><p class="tyre-name"></p>
+  <div class="tyre-info"><h2>${id === 'user' ? 'Sen' : ''}</h2><p class="tyre-name"></p>
     <div class="wear"><div class="bar"><i></i></div><strong></strong></div></div>
-  <div class="laps"></div><p class="note" ${id === 'robot' ? 'aria-live="polite"' : ''}></p></section>`
+  <div class="laps"></div><p class="note"></p></section>`
+
+/** Kısa ad yalnızca dar ekranda görünür. */
+const towerRow = (name: string, id: number) => `<li data-id="${id}" class="${id === 0 ? 'me' : ''}" style="--c:${CAR_COLOR[id]}">
+  <span class="rank"></span><i class="swatch"></i><span class="name">${name}</span><span class="short" aria-hidden="true">${name.slice(0, 3).toLocaleUpperCase('en')}</span>
+  <span class="tyre"></span><span class="diff"></span></li>`
 
 export function showRace(setup: Setup, actions: RaceActions): void {
   document.body.dataset.screen = 'race'
-  rival = rivalName(setup.seed)
+  names = ['Sen', ...rivalNames(setup.seed)]
+  shownNotes = 0
+  noteUntil = 0
   app.innerHTML = `<div class="yellow-edge" hidden></div>
   <header class="top">
     <div class="lap"><span>Tur</span><b></b><span>/ ${LAPS}</span></div>
-    <div class="gap"><span class="who"></span><b></b><span class="where"></span></div>
+    <div class="gap"><strong class="place"></strong><span class="who"></span><b></b><span class="where"></span></div>
     <div class="tools"><span>${LEVELS.find(l => l[0] === setup.difficulty)![1]} seviye, yarış ${setup.seed}</span><button class="pause">Duraklat</button></div>
   </header>
   <p class="flag" role="status" hidden><b></b><span></span></p>
   <div class="lights" aria-hidden="true">${'<i></i>'.repeat(5)}</div>
   <p class="paused" hidden>Duraklatıldı</p>
   <footer class="dock">
-    ${card('user', 'Sen')}
+    <ol class="tower" aria-label="Sıralama">${names.map(towerRow).join('')}</ol>
+    <p class="feed" role="status"></p>
+    ${card('user')}
     <section class="action">
       <p class="rule">En az iki farklı lastik kullanmalısın, yoksa kaybedersin</p>
       <button class="change"><b>Lastik değiştir</b><small></small></button>
@@ -115,7 +124,7 @@ export function showRace(setup: Setup, actions: RaceActions): void {
         <button class="close" aria-label="Kapat">Kapat</button></div>
       <div class="pending" hidden><p></p><button class="edit">Değiştir</button><button class="cancel">Vazgeç</button></div>
     </section>
-    ${card('robot', rival)}
+    ${card('rival')}
   </footer>`
   open = false
   $('.change').onclick = () => { open = true; refreshAction() }
@@ -130,7 +139,10 @@ export function showRace(setup: Setup, actions: RaceActions): void {
 
 let open = false
 let current: RaceView | null = null
-let rival = ''
+let names: string[] = []
+/** Son değişim satırında gösterilen not sayısı ve en erken sonraki notun zamanı. */
+let shownNotes = 0
+let noteUntil = 0
 
 function refreshAction(): void {
   const v = current
@@ -144,8 +156,13 @@ function refreshAction(): void {
   setText($('.change small'), !v.canChoose ? 'Son turda değiştirilemez' : `${v.safetyCar === 'active' ? 'Şu an yalnızca ' : ''}${v.pitLossMs / 1000} saniye kaybettirir`)
 }
 
-function updateCard(id: 'user' | 'robot', car: CarView): void {
-  const el = $(`.card.${id}`)
+function updateCard(kind: 'user' | 'rival', car: CarView): void {
+  const el = $(`.card.${kind}`)
+  if (el.dataset.car !== String(car.id)) {
+    el.dataset.car = String(car.id)
+    el.style.setProperty('--c', CAR_COLOR[car.id]!)
+    setText(el.querySelector('h2')!, names[car.id]!)
+  }
   if (el.dataset.tyre !== car.tyre) {
     el.dataset.tyre = car.tyre
     el.querySelector('.tyre-icon')!.innerHTML = tyreSvg(car.tyre)
@@ -156,12 +173,47 @@ function updateCard(id: 'user' | 'robot', car: CarView): void {
   bar.style.transform = `scaleX(${car.percent / 100})`
   bar.style.background = wearColor(car.percent)
   setText(el.querySelector('.wear strong')!, `%${p}`)
-  const key = `${car.lap}-${car.stops.length}`
+  const key = `${car.id}-${car.lap}-${car.stops.length}`
   if (el.dataset.laps !== key) {
     el.dataset.laps = key
     el.querySelector('.laps')!.innerHTML = planStrip({ start: car.start, stops: car.stops }, car.lap)
   }
   el.classList.toggle('in-pit', car.phase === 'pit')
+}
+
+function updateTower(v: RaceView): void {
+  v.order.forEach((id, i) => {
+    const li = $(`.tower [data-id="${id}"]`), car = v.cars[id]!
+    if (li.dataset.at !== String(i)) {
+      li.dataset.at = String(i)
+      li.style.setProperty('--i', String(i))
+      li.style.setProperty('--col', String(i % 5))
+      li.style.setProperty('--row', String(Math.floor(i / 5)))
+      li.setAttribute('aria-posinset', String(i + 1))
+      li.setAttribute('aria-setsize', String(v.order.length))
+      setText(li.querySelector('.rank')!, String(i + 1))
+    }
+    const tyre = li.querySelector<HTMLElement>('.tyre')!
+    if (tyre.textContent !== car.tyre) {
+      tyre.textContent = car.tyre
+      tyre.title = TYRE_NAME[car.tyre]
+      tyre.style.setProperty('--t', TYRE_COLOR[car.tyre])
+    }
+    li.classList.toggle('in-pit', car.phase === 'pit')
+    setText(li.querySelector('.diff')!, car.phase === 'pit' ? 'duruyor' : i === 0 ? 'lider' : `+${seconds(car.behindMs)}`)
+  })
+}
+
+/** Art arda gelen değişimler sırayla, her biri en az 1,2 saniye görünür (FR-015). */
+function updateFeed(v: RaceView): void {
+  const now = performance.now()
+  if (shownNotes < v.notes.length && now >= noteUntil) {
+    const n = v.notes[shownNotes++]!
+    noteUntil = now + 1200
+    const el = $('.feed')
+    el.style.setProperty('--c', CAR_COLOR[n.car]!)
+    setText(el, reasonText(n, names[n.car]!))
+  }
 }
 
 const FLAG_TEXT = {
@@ -172,18 +224,21 @@ const FLAG_TEXT = {
 
 export function updateRace(v: RaceView): void {
   current = v
-  setText($('.lap b'), String(v.user.lap))
-  const ahead = v.gapMs >= 0
+  const user = v.cars[0]!, rival = v.cars[v.rivalId]!
+  setText($('.lap b'), String(user.lap))
   const even = Math.abs(v.gapMs) < 50
-  setText($('.gap .who'), even ? 'Başa baş' : rival)
+  setText($('.gap .place'), `${v.position}. sıradasın`)
+  setText($('.gap .who'), names[rival.id]!)
   setText($('.gap b'), even ? '' : `${seconds(v.gapMs)} sn`)
-  setText($('.gap .where'), even ? '' : ahead ? 'arkanda' : 'önünde')
-  $('.gap').dataset.side = even ? 'even' : ahead ? 'user' : 'robot'
-  updateCard('user', v.user)
-  updateCard('robot', v.robot)
-  setText($('.card.user .note'), v.user.phase === 'pit' ? 'Durdun, yeni lastiğin takılıyor' : v.user.phase === 'finished' ? 'Yarışı bitirdin' : '')
-  const note = v.notes[v.notes.length - 1]
-  setText($('.card.robot .note'), note ? reasonText(note, rival) : 'Henüz lastik değiştirmedi')
+  setText($('.gap .where'), even ? 'ile başa baş' : v.gapMs > 0 ? 'arkanda' : 'önünde')
+  $('.gap').dataset.first = String(v.position === 1)
+  updateTower(v)
+  updateFeed(v)
+  updateCard('user', user)
+  updateCard('rival', rival)
+  setText($('.card.user .note'), user.phase === 'pit' ? 'Durdun, yeni lastiğin takılıyor' : user.phase === 'finished' ? 'Yarışı bitirdin' : '')
+  const note = v.notes.filter(n => n.car === rival.id).pop()
+  setText($('.card.rival .note'), note ? reasonText(note, names[rival.id]!) : 'Henüz lastik değiştirmedi')
   $('.rule').style.visibility = v.needsSecondTyre ? 'visible' : 'hidden'
   const flag = $('.flag')
   flag.hidden = v.safetyCar === 'none'
@@ -212,9 +267,11 @@ export function setLights(n: number | null): void {
 
 export interface ResultInfo {
   result: RaceResult
-  user: Plan
-  robot: Plan
-  rival: string
+  /** Araç numarasına göre planlar ve adlar. */
+  plans: Plan[]
+  names: string[]
+  /** Kullanıcının karşılaştırıldığı rakip: birinci, kullanıcı birinciyse ikinci. */
+  otherId: number
   advice: Advice | null
   parts: { pitMs: number; driveMs: number }
   safetyCarLap: number | null
@@ -223,40 +280,47 @@ export interface ResultInfo {
   onRepeat(): void
 }
 
-function whyText({ result, parts, rival }: ResultInfo): string {
+function whyText({ result, parts, names, otherId }: ResultInfo): string {
   if (result.reason === 'ruleBroken') return 'Yarış boyunca tek tür lastik kullandın. En az iki farklı tür şarttı.'
-  if (result.reason === 'tie') return 'Süreler tamamen eşit, eşitlikte sen kazanırsın.'
+  if (result.reason === 'tie') return `${names[otherId]} ile süreleriniz tamamen eşit, eşitlikte sen kazanırsın.`
   const part = (ms: number, where: string) =>
     ms === 0 ? `${where} fark olmadı` : `${where} ${margin(ms)} saniye ${ms < 0 ? 'kazandın' : 'kaybettin'}`
-  return `${rival} karşısında ${part(parts.pitMs, 'lastik değişimlerinde')}, ${part(parts.driveMs, 'pistte')}.`
+  return `${names[otherId]} karşısında ${part(parts.pitMs, 'lastik değişimlerinde')}, ${part(parts.driveMs, 'pistte')}.`
 }
 
-function adviceText(a: Advice | null, rival: string, start: Tyre): string {
-  if (!a) return `${TYRE_NAME[start]} ile başlayınca ${rival} karşısında kazandıran bir plan yoktu.`
+function adviceText(a: Advice | null, start: Tyre): string {
+  if (!a) return `${TYRE_NAME[start]} ile başlayınca daha iyi bir sıra getiren plan yoktu.`
   const how = a.marginMs === 0 ? 'eşitlikle' : `${margin(a.marginMs)} saniyeyle`
-  return a.kind === 'shift'
-    ? `${TYRE_NAME[a.tyre]} lastiğe ${a.fromLap}. tur yerine ${a.toLap}. turda geçseydin ${how} kazanırdın.`
-    : `Şu planla ${how} kazanırdın: ${planText(a.plan)}.`
+  if (a.kind === 'shift') return `${TYRE_NAME[a.tyre]} lastiğe ${a.fromLap}. tur yerine ${a.toLap}. turda geçseydin ${how} kazanırdın.`
+  return a.position === 1 ? `Şu planla ${how} kazanırdın: ${planText(a.plan)}.` : `Şu planla ${a.position}. olurdun: ${planText(a.plan)}.`
+}
+
+function standings({ result, plans, names }: ResultInfo): string {
+  const best = result.times[result.order[0]!]!
+  return `<ol class="standings" aria-label="Yarış sonucu">${result.order.map((id, i) => {
+    const broken = id === 0 && result.reason === 'ruleBroken'
+    const diff = broken ? 'tek tür lastik' : i === 0 ? 'birinci' : `+${margin(result.times[id]! - best)} sn`
+    return `<li class="${id === 0 ? 'mine' : ''}" style="--c:${CAR_COLOR[id]}"><span class="rank">${i + 1}</span><b>${names[id]}</b>${planStrip(plans[id]!)}<span class="diff">${diff}</span></li>`
+  }).join('')}</ol>`
 }
 
 export function showResult(info: ResultInfo): void {
   document.body.dataset.screen = 'result'
-  const { result } = info
-  const won = result.winner === 'user'
+  const { result, names } = info
+  const won = result.position === 1
+  const winner = result.order[0]!
+  const ahead = result.times[0]! < result.times[info.otherId]!
   app.innerHTML = `<div class="chequer" aria-hidden="true"></div>
   <section class="result ${won ? 'won' : 'lost'}" aria-live="polite">
-    <h1>${won ? 'Kazandın!' : `${info.rival} kazandı`}</h1>
-    <p class="margin">${result.marginMs === 0 ? 'Süreler eşit' : `<b>${margin(result.marginMs)}</b> saniye ${result.userMs < result.robotMs ? 'öndeydin' : 'geride kaldın'}`}</p>
+    <h1>${won ? 'Kazandın!' : `${result.position}. oldun`}</h1>
+    <p class="margin">${won ? '' : `${names[winner]} kazandı, `}${result.marginMs === 0 ? 'süreler eşit' : `<b>${margin(result.marginMs)}</b> saniye ${ahead ? 'öndeydin' : 'gerisindeydin'}`}</p>
     <p class="why">${whyText(info)}</p>
-    ${won ? '' : `<p class="advice">${adviceText(info.advice, info.rival, info.user.start)}</p>`}
-    <div class="plans">
-      <div><b class="u">Sen</b>${planStrip(info.user)}<small>${planText(info.user)}</small></div>
-      <div><b class="r">${info.rival}</b>${planStrip(info.robot)}<small>${planText(info.robot)}</small></div>
-      <p>${info.safetyCarLap ? `Güvenlik aracı ${info.safetyCarLap}. turda çıktı.` : 'Bu yarışta güvenlik aracı çıkmadı.'}</p>
-    </div>
+    ${won ? '' : `<p class="advice">${adviceText(info.advice, info.plans[0]!.start)}</p>`}
     <div class="buttons"><button class="go new">Yeni yarış</button><button class="repeat">Aynı yarışı tekrarla</button>
       <button class="compare" aria-expanded="false">Stratejileri karşılaştır</button></div>
     <div class="table" hidden></div>
+    ${standings(info)}
+    <p class="sc">${info.safetyCarLap ? `Güvenlik aracı ${info.safetyCarLap}. turda çıktı.` : 'Bu yarışta güvenlik aracı çıkmadı.'}</p>
   </section>`
   $('.new').onclick = info.onNew
   $('.repeat').onclick = info.onRepeat

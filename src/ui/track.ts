@@ -1,5 +1,5 @@
-import type { RaceView } from '../sim/race'
-import type { Owner, Tyre } from '../sim/types'
+import type { CarView, RaceView } from '../sim/race'
+import type { Tyre } from '../sim/types'
 
 /* Pist bir dünya koordinatında çizilir; sabit manzara bir kez, araçlar her karede. */
 
@@ -7,7 +7,8 @@ type Pt = [number, number]
 interface Sample { x: number; y: number; nx: number; ny: number; angle: number; curve: number }
 
 export const TYRE_COLOR: Record<Tyre, string> = { S: '#ff4a42', M: '#ffcf33', H: '#f2f4f5' }
-export const CAR_COLOR: Record<Owner, string> = { user: '#38a9ff', robot: '#ff8a1f' }
+/** Araç numarasına göre; 0 kullanıcı. */
+export const CAR_COLOR = ['#38a9ff', '#ff8a1f', '#ff5a5f', '#3ecf7a', '#bb86ff', '#f2f4f5', '#ff86c0', '#1fc7b6', '#c99468', '#c8e04a'] as const
 
 const WIDTH = 40
 const CAR_SCALE = 1.25
@@ -115,7 +116,10 @@ function seeded(seed: number) {
   return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646
 }
 
-interface CarMemory { trail: { x: number; y: number }[]; offset: number; index: number; coast: number }
+/** Yakın araçlar arasında bırakılan görsel aralık (örnek sayısı); şeritler dönüşümlüdür (FR-031). */
+const SPACING = 17
+
+interface CarMemory { trail: { x: number; y: number }[]; offset: number; index: number; coast: number; shift: number; box: number }
 
 export class TrackScene {
   private ctx: CanvasRenderingContext2D
@@ -125,11 +129,11 @@ export class TrackScene {
   private oy = 0
   private dpr = 1
   private inset = { top: 0, right: 0, bottom: 0, left: 0 }
-  private cars: Record<Owner, CarMemory> = { user: fresh(), robot: fresh() }
+  private cars: CarMemory[] = freshField()
   private safety = { alpha: 0, index: 60 }
 
-  /** Rakibin aracının üstünde yazan ad. */
-  rival = ''
+  /** Araç numarasına göre etiketlerde yazan adlar. */
+  names: string[] = []
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!
@@ -153,7 +157,7 @@ export class TrackScene {
   }
 
   reset(): void {
-    this.cars = { user: fresh(), robot: fresh() }
+    this.cars = freshField()
     this.safety = { alpha: 0, index: 60 }
   }
 
@@ -335,7 +339,7 @@ export class TrackScene {
     for (let i = 0; i < 12; i++) {
       const x = 459 + i * 31
       c.fillStyle = '#1a2025'; c.fillRect(x, 520, 25, 12)
-      c.fillStyle = i === 5 ? CAR_COLOR.user : i === 6 ? CAR_COLOR.robot : '#5d676e'; c.fillRect(x, 514, 25, 5)
+      c.fillStyle = CAR_COLOR[i - 1] ?? '#5d676e'; c.fillRect(x, 514, 25, 5)
       c.fillStyle = 'rgba(255,240,205,.5)'; c.fillRect(x + 3, 529, 19, 3)
       c.fillStyle = 'rgba(40,50,56,.35)'; c.fillRect(x + 6, 492, 13, 6)
     }
@@ -428,42 +432,52 @@ export class TrackScene {
     if (!view) return
     this.world(c)
 
-    const at: Partial<Record<Owner, { x: number; y: number; angle: number }>> = {}
-    for (const owner of ['robot', 'user'] as const) {
-      const car = view[owner], mem = this.cars[owner]
+    const at: { x: number; y: number; angle: number }[] = []
+    const zoom = this.carZoom
+    let ahead = Infinity
+    view.order.forEach((id, rank) => {
+      const car = view.cars[id]!, mem = this.cars[id]!
       const last = car.stops[car.stops.length - 1]
       const leaving = car.phase === 'running' && last?.lap === car.lap - 1 && car.progress < 0.08
       let p = car.progress
       if (car.enteringPit) { const q = (p - 0.92) / 0.08; p = 0.92 + 0.08 * (q + q * q - q * q * q) }
       if (leaving) { const q = 1 - p / 0.08; p = 0.08 * (1 - (q + q * q - q * q * q)) }
-      if (car.phase === 'finished') { // Bitişten sonra kazanan önde olacak şekilde yavaşlayarak durur
-        const ahead = (view.gapMs >= 0) === (owner === 'user')
-        mem.coast += ((ahead ? 118 : 58) - mem.coast) * Math.min(1, dt / 380)
+      if (car.phase === 'finished') { // Bitişten sonra sıraya göre dizilerek yavaşlar
+        mem.coast += ((view.order.length - rank) * SPACING * zoom + 20 - mem.coast) * Math.min(1, dt / 380)
       }
-      const index = car.phase === 'running' ? indexAt(p) : SAMPLES + mem.coast
-      const lane = owner === 'user' ? 9.5 : -9.5
       const inPit = car.enteringPit || leaving || car.phase === 'pit'
-      const target = inPit ? Math.min(lane, pitLane(index % SAMPLES)) : lane
-      mem.offset += (target - mem.offset) * Math.min(1, dt / 45)
+      const raw = car.phase === 'running' ? indexAt(p) : SAMPLES + mem.coast
+      // Üst üste binmesinler diye yakın araçlar öndekinin biraz arkasında çizilir; sıra hiç değişmez.
+      const free = inPit || car.phase === 'finished'
+      const along = (car.lap - 1) * SAMPLES + raw
+      const wanted = free ? 0 : Math.max(0, along - (ahead - SPACING * zoom))
+      mem.shift += (wanted - mem.shift) * (view.clock === 0 ? 1 : Math.min(1, dt / 260))
+      if (!free) ahead = along - wanted
+      const index = raw - mem.shift
+      const lane = rank % 2 === 0 ? 9.5 : -9.5
+      const target = inPit ? Math.min(-9.5, pitLane(((index % SAMPLES) + SAMPLES) % SAMPLES)) : lane
+      mem.offset += (target - mem.offset) * (view.clock === 0 ? 1 : Math.min(1, dt / (inPit ? 45 : 220)))
       mem.index = index
-      const box = car.phase === 'pit' ? (owner === 'user' ? -10 : 18) : 0
-      const pos = pose(index + box, mem.offset)
-      at[owner] = pos
+      mem.box += ((car.phase === 'pit' ? 74 - id * 16 : 0) - mem.box) * Math.min(1, dt / 130)
+      const pos = pose(index + mem.box, mem.offset)
+      at[id] = pos
       if (dt > 0) {
         mem.trail.push({ x: pos.x, y: pos.y })
-        if (mem.trail.length > 26) mem.trail.shift()
+        if (mem.trail.length > (id === 0 ? 26 : 14)) mem.trail.shift()
       }
-      this.drawTrail(c, mem.trail, CAR_COLOR[owner])
-    }
+      this.drawTrail(c, mem.trail, CAR_COLOR[id]!)
+    })
 
     this.drawSafetyCar(c, view, dt, now)
-    for (const owner of ['robot', 'user'] as const) {
-      const pos = at[owner]!
-      drawCar(c, pos, CAR_COLOR[owner], TYRE_COLOR[view[owner].tyre], view[owner].phase === 'pit', this.carZoom)
+    // Kullanıcının aracı en üstte kalır
+    for (const id of [...view.order].reverse().filter(i => i !== 0).concat(0)) {
+      const car = view.cars[id]!
+      drawCar(c, at[id]!, CAR_COLOR[id]!, TYRE_COLOR[car.tyre], car.phase === 'pit', zoom)
     }
-    const close = Math.hypot(at.user!.x - at.robot!.x, at.user!.y - at.robot!.y) < 74 * Math.max(1, this.tagZoom)
-    this.drawTag(c, at.robot!, this.rival, CAR_COLOR.robot, -1)
-    this.drawTag(c, at.user!, 'SEN', CAR_COLOR.user, close ? 1 : -1)
+    const me = at[0]!, near = at[view.rivalId]!
+    const close = Math.hypot(me.x - near.x, me.y - near.y) < 90 * Math.max(1, this.tagZoom)
+    this.drawTag(c, near, this.names[view.rivalId] ?? '', CAR_COLOR[view.rivalId]!, -1)
+    this.drawTag(c, me, 'SEN', CAR_COLOR[0], close ? 1 : -1)
   }
 
   private drawTrail(c: CanvasRenderingContext2D, trail: { x: number; y: number }[], color: string): void {
@@ -486,9 +500,9 @@ export class TrackScene {
   private drawSafetyCar(c: CanvasRenderingContext2D, view: RaceView, dt: number, now: number): void {
     const on = view.safetyCar !== 'none'
     const s = this.safety
-    // Hâlâ yavaşlayan aracın önünde gider
-    const follow: Owner = view.safetyCar === 'active' && view.gapMs >= 0 ? 'user' : 'robot'
-    const leader = this.cars[follow].index
+    // Hâlâ yavaşlayan araçların en öndekinin önünde gider
+    const slowed = view.order.find(id => (view.cars[id] as CarView).slowed)
+    const leader = slowed === undefined ? s.index - 84 : this.cars[slowed]!.index
     const target = leader + 84
     if (s.alpha < 0.02) s.index = target
     let d = (((target - s.index) % SAMPLES) + SAMPLES) % SAMPLES
@@ -536,7 +550,9 @@ export class TrackScene {
   }
 }
 
-function fresh(): CarMemory { return { trail: [], offset: 0, index: 0, coast: 0 } }
+function freshField(): CarMemory[] {
+  return CAR_COLOR.map(() => ({ trail: [], offset: 0, index: 0, coast: 0, shift: 0, box: 0 }))
+}
 
 function round(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   c.beginPath(); c.roundRect(x, y, w, h, r); c.fill()

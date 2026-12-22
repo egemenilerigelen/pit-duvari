@@ -4,12 +4,11 @@ import '@fontsource/saira-condensed/700.css'
 import '@fontsource/saira-condensed/800.css'
 import './style.css'
 import { PLAYBACK_SPEED } from '../sim/config'
-import { advance, choose, createRace, result, view, type Race } from '../sim/race'
-import { stream } from '../sim/rng'
+import { advance, allCars, choose, createRace, result, view, type Race } from '../sim/race'
 import { breakdown, comparePlans, explain } from '../strategy/explain'
-import { createRobot } from '../strategy/robot'
+import { createField } from '../strategy/robot'
 import { setLights, setPaused, showRace, showResult, showStart, updateRace, type Setup } from './panels'
-import { nextSeed, rivalName } from './rivals'
+import { nextSeed, rivalNames } from './rivals'
 import { TrackScene } from './track'
 
 const LIGHTS_MS = 2600
@@ -31,9 +30,9 @@ function layout(): void {
   if (screen === 'race') {
     const top = document.querySelector('.top')!.getBoundingClientRect().bottom
     const dock = window.innerHeight - document.querySelector('.dock')!.getBoundingClientRect().top
-    const side = wide < 720 ? 12 : 36
+    const narrow = wide < 720
     // Güvenlik aracı bandı pisti örtmesin diye üstte yeri baştan ayrılır.
-    scene.layout({ top: top + (wide < 720 ? 92 : 60), right: side, bottom: dock + 14, left: side })
+    scene.layout({ top: top + (narrow ? 92 : 60), right: narrow ? 12 : 36, bottom: dock + (narrow ? 14 : 54), left: narrow ? 12 : 262 })
   } else {
     const box = document.querySelector('.start, .result')?.getBoundingClientRect()
     if (box && box.width >= wide) {
@@ -57,7 +56,7 @@ function begin(s: Setup): void {
   setup = s
   race = createRace({
     seed: s.seed, difficulty: s.difficulty, startTyre: s.tyre,
-    robot: createRobot(s.difficulty, stream(s.seed, 'robot')),
+    rivals: createField(s.difficulty, s.seed),
   })
   paused = false
   countdown = LIGHTS_MS
@@ -65,7 +64,7 @@ function begin(s: Setup): void {
   carry = 0
   scene.reset()
   // Yabancı adlarda i harfi İ olmasın diye Türkçe büyütme kullanılmaz
-  scene.rival = rivalName(s.seed).toLocaleUpperCase('en')
+  scene.names = ['Sen', ...rivalNames(s.seed)].map(n => n.toLocaleUpperCase('en'))
   showRace(s, {
     choose: t => { if (race) { choose(race, t); updateRace(view(race)) } },
     togglePause: () => { paused = !paused; setPaused(paused) },
@@ -76,13 +75,15 @@ function begin(s: Setup): void {
 
 function finish(r: Race): void {
   const res = result(r)!
-  const { user, robot } = r.cars
+  const cars = allCars(r)
+  // Birinciyle, kullanıcı birinciyse ikinciyle karşılaştırılır.
+  const other = cars[res.order[res.position === 1 ? 1 : 0]!]!
   showResult({
-    result: res, user, robot, rival: rivalName(r.seed),
-    advice: res.winner === 'robot' ? explain(user, robot.totalMs, r.conditions) : null,
-    parts: breakdown(user, robot, r.conditions),
+    result: res, plans: cars, names: ['Sen', ...rivalNames(r.seed)], otherId: other.id,
+    advice: res.position === 1 ? null : explain(r.user, res.times.slice(1), r.conditions),
+    parts: breakdown(r.user, other, r.conditions),
     safetyCarLap: r.conditions.safetyCarLap,
-    compare: () => comparePlans(r.conditions, user),
+    compare: () => comparePlans(r.conditions, r.user),
     onNew: () => openStart({ ...setup, seed: nextSeed(Math.random, setup.seed) }),
     onRepeat: () => openStart(setup),
   })
