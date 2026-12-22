@@ -15,7 +15,7 @@ Rakip her yerde o yarışın uydurma yarışçı adıyla yazılır; örneklerde 
 
 | Öğe | Davranış |
 |---|---|
-| Pist | Kuşbakışı; kullanıcı mavi, her rakip başka renkte. Kullanıcı ve en yakın rakip yazıyla etiketli |
+| Pist | Kuşbakışı; kullanıcı mavi, her rakip başka renkte. Yarışçılardan yalnızca kullanıcının aracı etiketlidir ("SEN"); rakipler renkleriyle sıralama tablosundan bulunur |
 | Tur | "Tur 7 / 20" |
 | Başlangıç | Beş kırmızı ışık yanar, sönünce yarış başlar; bu süre yarışa sayılmaz |
 | Lastik geçmişi | İki araç için 20 turluk şerit; hangi turda hangi lastik |

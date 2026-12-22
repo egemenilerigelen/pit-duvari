@@ -132,9 +132,6 @@ export class TrackScene {
   private cars: CarMemory[] = freshField()
   private safety = { alpha: 0, index: 60 }
 
-  /** Araç numarasına göre etiketlerde yazan adlar. */
-  names: string[] = []
-
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!
   }
@@ -474,10 +471,8 @@ export class TrackScene {
       const car = view.cars[id]!
       drawCar(c, at[id]!, CAR_COLOR[id]!, TYRE_COLOR[car.tyre], car.phase === 'pit', zoom)
     }
-    const me = at[0]!, near = at[view.rivalId]!
-    const close = Math.hypot(me.x - near.x, me.y - near.y) < 90 * Math.max(1, this.tagZoom)
-    this.drawTag(c, near, this.names[view.rivalId] ?? '', CAR_COLOR[view.rivalId]!, -1)
-    this.drawTag(c, me, 'SEN', CAR_COLOR[0], close ? 1 : -1)
+    // Güvenlik aracının etiketi üstte olduğu için o pistteyken altta durur
+    this.drawTag(c, at[0]!, 'SEN', CAR_COLOR[0], this.safety.alpha > 0.02 ? 1 : -1)
   }
 
   private drawTrail(c: CanvasRenderingContext2D, trail: { x: number; y: number }[], color: string): void {

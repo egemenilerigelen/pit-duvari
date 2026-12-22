@@ -63,8 +63,6 @@ function begin(s: Setup): void {
   hold = FINISH_HOLD_MS
   carry = 0
   scene.reset()
-  // Yabancı adlarda i harfi İ olmasın diye Türkçe büyütme kullanılmaz
-  scene.names = ['Sen', ...rivalNames(s.seed)].map(n => n.toLocaleUpperCase('en'))
   showRace(s, {
     choose: t => { if (race) { choose(race, t); updateRace(view(race)) } },
     togglePause: () => { paused = !paused; setPaused(paused) },
